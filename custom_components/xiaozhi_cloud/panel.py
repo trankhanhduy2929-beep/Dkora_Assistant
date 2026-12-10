@@ -14,7 +14,8 @@ from typing import Any
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import HomeAssistant, callback
 
 from .const import NAME, VERSION
 
@@ -211,7 +212,19 @@ async def async_register_dkora_panel(
 ) -> None:
     """Register the custom panel and its static assets."""
     if "frontend" not in hass.config.components:
-        _LOGGER.debug("Frontend is not loaded; skipping the Dkora custom panel")
+        if hass.is_running:
+            _LOGGER.debug("Frontend is not loaded; skipping the Dkora custom panel")
+            return
+
+        @callback
+        def _retry_after_start(_event: object) -> None:
+            hass.async_create_background_task(
+                async_register_dkora_panel(hass, entry_id, language),
+                "dkora_assistant register panel",
+            )
+
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _retry_after_start)
+        _LOGGER.debug("Waiting for Home Assistant start to register the Dkora panel")
         return
 
     try:

@@ -264,7 +264,15 @@ async def _async_main(args: argparse.Namespace) -> int:
     hass.set_state(CoreState.running)
     print("smoke: registries ready", flush=True)
 
-    for domain in ("homeassistant", "http", "lovelace", "conversation", "stt", "tts"):
+    for domain in (
+        "homeassistant",
+        "http",
+        "frontend",
+        "lovelace",
+        "conversation",
+        "stt",
+        "tts",
+    ):
         config = {"server_port": _free_port()} if domain == "http" else {}
         ok = await async_setup_component(hass, domain, config)
         print("setup", domain, ok, flush=True)

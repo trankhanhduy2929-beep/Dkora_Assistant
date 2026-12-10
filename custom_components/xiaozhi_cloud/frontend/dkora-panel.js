@@ -304,6 +304,7 @@ class DkoraAssistantPanel extends HTMLElement {
               <div class="status-row"><span class="status-label">Xiaozhi Cloud</span><span class="status-value" id="conn">—</span></div>
               <div class="status-row"><span class="status-label">Session</span><span class="status-value" id="session">—</span></div>
               <div class="status-row"><span class="status-label">TTS cho chat text</span><span class="status-value" id="engine">—</span></div>
+              <div class="status-row"><span class="status-label">Chat text</span><label class="switch"><input id="text-bridge" type="checkbox" aria-label="Bật cầu nối chat text" /></label></div>
               <div class="status-row"><span class="status-label">Phiên bản</span><span class="status-value" id="version">—</span></div>
               <button class="reconnect" id="reconnect" type="button">Kết nối lại</button>
             </section>
@@ -341,6 +342,7 @@ class DkoraAssistantPanel extends HTMLElement {
       conn: root.getElementById("conn"),
       session: root.getElementById("session"),
       engine: root.getElementById("engine"),
+      textBridge: root.getElementById("text-bridge"),
       version: root.getElementById("version"),
       reconnect: root.getElementById("reconnect"),
       skills: root.getElementById("skills"),
@@ -373,6 +375,9 @@ class DkoraAssistantPanel extends HTMLElement {
       this._toggleSkill(entityId, target.checked);
     });
     this._els.input.addEventListener("input", () => this._updateSendState());
+    this._els.textBridge.addEventListener("change", () => {
+      this._toggleTextBridge(this._els.textBridge.checked);
+    });
   }
 
   _state(entityId) {
@@ -395,9 +400,26 @@ class DkoraAssistantPanel extends HTMLElement {
     if (this._els.statusText) {
       this._els.statusText.textContent = connected ? "Đã kết nối" : sensor ? "Mất kết nối" : "Chưa có dữ liệu";
     }
-    if (this._els.conn) this._els.conn.textContent = sensor ? sensor.state : "—";
-    if (this._els.session) this._els.session.textContent = (sensor && sensor.attributes && sensor.attributes.session_id) || "—";
-    if (this._els.engine) this._els.engine.textContent = (sensor && sensor.attributes && sensor.attributes.text_tts_engine) || "Tự động";
+    if (this._els.conn) {
+      this._els.conn.textContent = connected ? "Đã kết nối" : sensor ? "Mất kết nối" : "—";
+    }
+    if (this._els.session) {
+      this._els.session.textContent = (sensor && sensor.attributes && sensor.attributes.session_id) || "—";
+    }
+    const engineId = sensor && sensor.attributes && sensor.attributes.text_tts_engine;
+    const engineState = engineId ? this._state(engineId) : null;
+    if (this._els.engine) {
+      this._els.engine.textContent =
+        (engineState && engineState.attributes && engineState.attributes.friendly_name) ||
+        engineId ||
+        "Tự động";
+    }
+    if (this._els.textBridge) {
+      const bridge = this._state(config.text_bridge_id);
+      this._els.textBridge.checked = !!bridge && bridge.state === "on";
+      this._els.textBridge.disabled = !this._hass;
+    }
+    this._syncSkillStates();
     this._updateSendState();
   }
 
@@ -538,6 +560,20 @@ class DkoraAssistantPanel extends HTMLElement {
       });
     } catch (error) {
       console.error("Dkora Assistant: skill toggle failed", error);
+    }
+  }
+
+  async _toggleTextBridge(enabled) {
+    if (!this._hass) return;
+    try {
+      await this._hass.connection.sendMessagePromise({
+        type: "call_service",
+        domain: "switch",
+        service: enabled ? "turn_on" : "turn_off",
+        service_data: { entity_id: this._config.text_bridge_id },
+      });
+    } catch (error) {
+      console.error("Dkora Assistant: text bridge toggle failed", error);
     }
   }
 
