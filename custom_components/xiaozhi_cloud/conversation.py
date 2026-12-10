@@ -20,13 +20,16 @@ from homeassistant.helpers import intent
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import XiaozhiBaseEntity
-from .exceptions import XiaozhiError
+from .exceptions import XiaozhiConnectionError, XiaozhiError
 from .runtime import XiaozhiRuntime
 
 _LOGGER = logging.getLogger(__name__)
 
 _TIMEOUT_TEXT = "Xiaozhi did not send an answer in time. Please try again."
 _ERROR_TEXT = "Xiaozhi could not answer that request. Please try again."
+_RECONNECT_TEXT = (
+    "Xiaozhi is reconnecting to the cloud. Please try again in a few seconds."
+)
 
 
 async def async_setup_entry(
@@ -127,6 +130,9 @@ class XiaozhiConversationEntity(XiaozhiBaseEntity, ConversationEntity):
         except TimeoutError:
             _LOGGER.warning("Xiaozhi text request timed out")
             return _TIMEOUT_TEXT
+        except XiaozhiConnectionError as err:
+            _LOGGER.info("Xiaozhi text request while reconnecting: %s", err)
+            return _RECONNECT_TEXT
         except XiaozhiError as err:
             _LOGGER.warning("Xiaozhi text request failed: %s", err)
             return _ERROR_TEXT

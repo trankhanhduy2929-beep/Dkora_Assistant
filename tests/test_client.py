@@ -4,9 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+from types import SimpleNamespace
+
+import pytest
 
 from custom_components.xiaozhi_cloud.audio import pack_audio_frame
-from custom_components.xiaozhi_cloud.client import XiaozhiClient
+from custom_components.xiaozhi_cloud.client import (
+    XiaozhiClient,
+    _safe_close_info,
+)
+from custom_components.xiaozhi_cloud.exceptions import XiaozhiConnectionError
 from custom_components.xiaozhi_cloud.models import (
     RequestMode,
     XiaozhiConfig,
@@ -97,3 +104,60 @@ async def test_send_text_roundtrip() -> None:
     assert ws.sent[0]["state"] == "detect"
     assert ws.sent[0]["text"] == "hello"
     assert ws.sent[0]["language"] == "vi"
+
+
+def test_safe_close_info_without_close_reason() -> None:
+    """Newer aiohttp has no close_reason; cleanup must not raise."""
+    ws = SimpleNamespace(close_code=1006)
+    assert _safe_close_info(ws) == (1006, "")  # type: ignore[arg-type]
+
+    ws_with_reason = SimpleNamespace(close_code=1000, close_reason="bye")
+    assert _safe_close_info(ws_with_reason) == (1000, "bye")  # type: ignore[arg-type]
+
+    ws_broken = SimpleNamespace()
+    assert _safe_close_info(ws_broken) == (None, "")  # type: ignore[arg-type]
+
+
+def test_connected_reflects_closed_socket() -> None:
+    """A dead socket must not report as connected."""
+    client = _client()
+    ws = FakeWS()
+    client._ws = ws  # type: ignore[assignment]
+    client._connected = True
+    assert client.connected is True
+
+    ws.closed = True
+    assert client.connected is False
+
+
+class FailingWS(FakeWS):
+    """WebSocket whose sends fail like a dead aiohttp socket."""
+
+    async def send_str(self, data: str) -> None:
+        raise ConnectionResetError("WebSocket is closed")
+
+    async def send_bytes(self, data: bytes) -> None:
+        raise ConnectionResetError("WebSocket is closed")
+
+
+async def test_send_failure_is_wrapped() -> None:
+    """Transport send errors become XiaozhiConnectionError."""
+    client = _client()
+    client._ws = FailingWS()  # type: ignore[assignment]
+    client._connected = True
+
+    with pytest.raises(XiaozhiConnectionError, match="WebSocket is closed"):
+        await client._async_send_json({"type": "listen"})
+    with pytest.raises(XiaozhiConnectionError, match="WebSocket is closed"):
+        await client.async_send_audio(b"opus")
+
+
+async def test_send_text_waits_then_fails_fast_when_configured() -> None:
+    """Without a socket, text waits for reconnect then reports reconnecting."""
+    client = _client()
+    client._connect_wait_timeout = 0.2
+    client._ws = None
+    client._connected = False
+
+    with pytest.raises(XiaozhiConnectionError, match="reconnecting"):
+        await asyncio.wait_for(client.async_send_text("hello"), timeout=3)

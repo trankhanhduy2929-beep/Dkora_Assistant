@@ -58,6 +58,27 @@ from .ota import OTAError, XiaozhiOTAClient
 _LOGGER = logging.getLogger(__name__)
 
 
+def _safe_close_info(
+    ws: aiohttp.ClientWebSocketResponse,
+) -> tuple[int | None, str]:
+    """Return (close_code, close_reason) without ever raising.
+
+    aiohttp removed the public ``close_reason`` attribute in newer releases,
+    and accessing it raised AttributeError inside the reader's ``finally``
+    block. That skipped all cleanup and reconnect scheduling, leaving the
+    client in a zombie "connected" state. This helper must never raise.
+    """
+    try:
+        code: int | None = ws.close_code
+    except Exception:
+        code = None
+    try:
+        reason: str = ws.close_reason or ""  # type: ignore[attr-defined]
+    except Exception:
+        reason = str(getattr(ws, "_close_reason", "") or "")
+    return code, reason
+
+
 class XiaozhiClient:
     """Owns the WebSocket session and routes protocol messages.
 
@@ -95,14 +116,17 @@ class XiaozhiClient:
         self._output_sample_rate = DEFAULT_OUTPUT_SAMPLE_RATE
         self._frame_duration_ms = FRAME_DURATION_MS
         self._refresh_requested = False
+        # How long a request waits for the background reconnect before failing.
+        self._connect_wait_timeout = 15.0
 
     # ------------------------------------------------------------------
     # Public properties
     # ------------------------------------------------------------------
     @property
     def connected(self) -> bool:
-        """Return True when the hello handshake has completed."""
-        return self._connected
+        """Return True when the hello handshake has completed and socket is open."""
+        ws = self._ws
+        return self._connected and ws is not None and not ws.closed
 
     @property
     def output_sample_rate(self) -> int:
@@ -137,6 +161,24 @@ class XiaozhiClient:
         self._closing = False
         async with self._connect_lock:
             await self._async_connect_once()
+
+    async def _async_wait_until_connected(self) -> bool:
+        """Wait briefly for the background reconnect to restore the socket."""
+        if self.connected:
+            return True
+        if self._closing:
+            return False
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self._connect_wait_timeout
+        _LOGGER.debug(
+            "Waiting up to %.0fs for Xiaozhi reconnect",
+            self._connect_wait_timeout,
+        )
+        while loop.time() < deadline and not self._closing:
+            await asyncio.sleep(0.5)
+            if self.connected:
+                return True
+        return self.connected
 
     async def _async_connect_once(self) -> None:
         """Open one WebSocket connection, refreshing credentials if needed."""
@@ -358,19 +400,22 @@ class XiaozhiClient:
                 elif message.type == aiohttp.WSMsgType.BINARY:
                     self._handle_binary(message.data)
                 elif message.type == aiohttp.WSMsgType.ERROR:
-                    _LOGGER.warning("Xiaozhi WebSocket error: %s", ws.exception())
+                    with contextlib.suppress(Exception):
+                        _LOGGER.warning("Xiaozhi WebSocket error: %s", ws.exception())
                 elif message.type == aiohttp.WSMsgType.CLOSED:
-                    close_code = ws.close_code
-                    close_reason = ws.close_reason or ""
+                    close_code, close_reason = _safe_close_info(ws)
                     break
         except asyncio.CancelledError:
             raise
         except Exception:
             _LOGGER.exception("Unexpected error in Xiaozhi WebSocket reader")
         finally:
-            if ws.close_code is not None:
-                close_code = ws.close_code
-                close_reason = ws.close_reason or ""
+            # Must never raise: a crash here previously skipped cleanup and
+            # reconnect scheduling, leaving a zombie "connected" client.
+            safe_code, safe_reason = _safe_close_info(ws)
+            if safe_code is not None:
+                close_code = safe_code
+                close_reason = safe_reason
 
             # A stale reader from an old socket must never clobber the state
             # of a newer connection.
@@ -558,8 +603,10 @@ class XiaozhiClient:
         language: str | None = None,
     ) -> None:
         """Start a voice request, aborting any previous one."""
-        if not self.connected:
-            raise XiaozhiConnectionError("Not connected to the Xiaozhi cloud")
+        if not await self._async_wait_until_connected():
+            raise XiaozhiConnectionError(
+                "Not connected to the Xiaozhi cloud (reconnecting)"
+            )
 
         await self._async_abort_current("A new voice request started")
         self._current = request
@@ -586,9 +633,10 @@ class XiaozhiClient:
         """Tell the cloud that microphone audio has ended."""
         if not self.connected:
             return
-        await self._async_send_json(
-            {"type": MSG_TYPE_LISTEN, "state": LISTEN_STATE_STOP}
-        )
+        with contextlib.suppress(XiaozhiConnectionError):
+            await self._async_send_json(
+                {"type": MSG_TYPE_LISTEN, "state": LISTEN_STATE_STOP}
+            )
         _LOGGER.debug("Stopped voice request")
 
     async def async_abort(self, reason: str = "cancelled") -> None:
@@ -599,10 +647,19 @@ class XiaozhiClient:
         """Send one Opus frame as a binary WebSocket message."""
         ws = self._ws
         if ws is None or ws.closed:
-            raise XiaozhiConnectionError("Not connected to the Xiaozhi cloud")
+            raise XiaozhiConnectionError("WebSocket is closed")
         framed = pack_audio_frame(opus_frame, version=PROTOCOL_VERSION)
         async with self._send_lock:
-            await ws.send_bytes(framed)
+            try:
+                await ws.send_bytes(framed)
+            except (
+                ConnectionResetError,
+                RuntimeError,
+                aiohttp.ClientError,
+                OSError,
+            ) as err:
+                self._last_error = f"WebSocket send failed: {err}"
+                raise XiaozhiConnectionError("WebSocket is closed") from err
 
     async def async_send_text(
         self,
@@ -610,8 +667,10 @@ class XiaozhiClient:
         language: str | None = None,
     ) -> tuple[str, list[bytes]]:
         """Send a text turn and wait for the complete response and audio."""
-        if not self.connected:
-            raise XiaozhiConnectionError("Not connected to the Xiaozhi cloud")
+        if not await self._async_wait_until_connected():
+            raise XiaozhiConnectionError(
+                "Not connected to the Xiaozhi cloud (reconnecting)"
+            )
 
         await self._async_abort_current("A new text request started")
         request = XiaozhiRequest(mode=RequestMode.TEXT, language=language)
@@ -662,7 +721,9 @@ class XiaozhiClient:
             return
         self._current = None
         if self.connected:
-            with contextlib.suppress(XiaozhiConnectionError):
+            # Aborting is best-effort; a broken socket must never block the
+            # new request that triggered the abort.
+            with contextlib.suppress(Exception):
                 await self._async_send_json({"type": MSG_TYPE_ABORT, "reason": reason})
         request.fail(reason)
 
@@ -682,7 +743,16 @@ class XiaozhiClient:
         if ws is None or ws.closed:
             raise XiaozhiConnectionError("WebSocket is closed")
         async with self._send_lock:
-            await ws.send_str(json.dumps(payload, ensure_ascii=False))
+            try:
+                await ws.send_str(json.dumps(payload, ensure_ascii=False))
+            except (
+                ConnectionResetError,
+                RuntimeError,
+                aiohttp.ClientError,
+                OSError,
+            ) as err:
+                self._last_error = f"WebSocket send failed: {err}"
+                raise XiaozhiConnectionError("WebSocket is closed") from err
 
     def _notify_connection_change(self) -> None:
         """Notify the entities that the connection state changed."""
