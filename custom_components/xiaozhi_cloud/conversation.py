@@ -11,6 +11,7 @@ from homeassistant.components.conversation import (
     AssistantContent,
     ChatLog,
     ConversationEntity,
+    ConversationEntityFeature,
     ConversationInput,
     ConversationResult,
 )
@@ -46,6 +47,9 @@ class XiaozhiConversationEntity(XiaozhiBaseEntity, ConversationEntity):
     """Use Xiaozhi's LLM as a Home Assistant conversation agent."""
 
     _attr_name = None
+    # Without CONTROL the Assist UI warns "This assistant cannot control
+    # your home" and treats the agent as chat-only.
+    _attr_supported_features = ConversationEntityFeature.CONTROL
 
     def __init__(self, runtime: XiaozhiRuntime) -> None:
         super().__init__(runtime)
