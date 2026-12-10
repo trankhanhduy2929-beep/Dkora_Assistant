@@ -9,5 +9,5 @@
   "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/trankhanhduy2929-beep/Dkora_Assistant/issues",
   "loggers": ["custom_components.xiaozhi_cloud"],
-  "version": "0.1.8"
+  "version": "0.1.10"
 }
