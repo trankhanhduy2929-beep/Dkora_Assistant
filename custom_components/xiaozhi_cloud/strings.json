@@ -1,9 +1,9 @@
 {
   "config": {
-    "flow_title": "Xiaozhi Cloud",
+    "flow_title": "Dkora Assistant",
     "step": {
       "user": {
-        "title": "Xiaozhi Cloud",
+        "title": "Dkora Assistant",
         "description": "Connect Home Assistant to an agent on xiaozhi.me. The integration becomes a virtual Xiaozhi device and uses the cloud for speech-to-text, the LLM and text-to-speech.",
         "menu_options": {
           "activate": "Activate with a 6-digit code",
@@ -11,7 +11,7 @@
         }
       },
       "activate": {
-        "title": "Activate Xiaozhi Cloud",
+        "title": "Activate Dkora Assistant",
         "description": "Create a device identity and request an activation code from xiaozhi.me.\n\nError: {error}"
       },
       "activation_failed": {
@@ -43,7 +43,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Xiaozhi Cloud options",
+        "title": "Dkora Assistant options",
         "description": "Tune timeouts and audio conversion. Leave the language empty to use the Home Assistant language.",
         "data": {
           "response_timeout": "Response timeout (seconds)",

@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "xiaozhi_cloud"
-NAME: Final = "Xiaozhi Cloud"
-VERSION: Final = "0.1.8"
+NAME: Final = "Dkora Assistant"
+VERSION: Final = "0.1.9"
 
 # ---------------------------------------------------------------------------
 # Config entry keys
@@ -150,7 +150,7 @@ SUPPORTED_LANGUAGES: Final[list[str]] = [
 ]
 
 # Attribution / user agent sent to the cloud.
-USER_AGENT: Final = "HomeAssistant-XiaozhiCloud/0.1.8"
+USER_AGENT: Final = "HomeAssistant-DkoraAssistant/0.1.9"
 
 # Error marker used when the cloud rejects typed text as a wake-word payload.
 VOICE_ONLY_ERROR: Final = "voice_only_text"

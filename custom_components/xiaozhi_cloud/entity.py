@@ -1,4 +1,4 @@
-"""Base entity for Xiaozhi Cloud."""
+"""Base entity for Dkora Assistant."""
 
 from __future__ import annotations
 
@@ -30,8 +30,8 @@ class XiaozhiBaseEntity(Entity):
         return DeviceInfo(
             identifiers={(DOMAIN, self.runtime.config.device_id)},
             name=NAME,
-            manufacturer="Xiaozhi",
-            model="Cloud Voice Bridge",
+            manufacturer="Dkora",
+            model="Assistant Bridge",
             sw_version=VERSION,
         )
 

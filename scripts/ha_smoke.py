@@ -133,7 +133,7 @@ async def _wait_for_entities(hass: HomeAssistant, timeout: float = 20) -> None:
             state.entity_id
             for state in hass.states.async_all()
             if state.entity_id.startswith(("conversation.", "stt.", "tts."))
-            and "xiaozhi" in state.entity_id
+            and ("xiaozhi" in state.entity_id or "dkora" in state.entity_id)
         ]
         if len(states) >= 3:
             print("entities:", sorted(states))
@@ -143,7 +143,7 @@ async def _wait_for_entities(hass: HomeAssistant, timeout: float = 20) -> None:
 
 
 async def _converse(hass: HomeAssistant, text: str):
-    entity_id = "conversation.xiaozhi_cloud"
+    entity_id = "conversation.dkora_assistant"
     agent = conversation.async_get_agent(hass, entity_id)
     if agent is None:
         raise RuntimeError(f"Conversation agent not found: {entity_id}")
@@ -163,7 +163,7 @@ async def _converse(hass: HomeAssistant, text: str):
 
 
 async def _tts(hass: HomeAssistant, text: str, out: Path) -> None:
-    engine = "tts.xiaozhi_cloud_text_to_speech"
+    engine = "tts.dkora_assistant_text_to_speech"
     stream = tts.async_create_stream(
         hass,
         engine=engine,
@@ -179,7 +179,7 @@ async def _tts(hass: HomeAssistant, text: str, out: Path) -> None:
 
 
 async def _stt(hass: HomeAssistant, wav_path: Path, ffmpeg: str) -> str:
-    entity_id = "stt.xiaozhi_cloud_speech_to_text"
+    entity_id = "stt.dkora_assistant_speech_to_text"
     stt_entity = stt.async_get_speech_to_text_entity(hass, entity_id)
     if stt_entity is None:
         raise RuntimeError(f"STT entity not found: {entity_id}")

@@ -1,0 +1,66 @@
+"""Switch to enable or disable the typed-text voice bridge."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.switch import SwitchEntity
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
+
+from .entity import XiaozhiBaseEntity, connection_signal
+from .runtime import XiaozhiRuntime
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Set up the text bridge switch."""
+    runtime: XiaozhiRuntime = entry.runtime_data
+    async_add_entities([XiaozhiTextBridgeSwitch(runtime)])
+
+
+class XiaozhiTextBridgeSwitch(XiaozhiBaseEntity, SwitchEntity, RestoreEntity):
+    """Toggle speaking typed text before sending it to Xiaozhi."""
+
+    _attr_name = "Text bridge"
+    _attr_icon = "mdi:message-text"
+
+    def __init__(self, runtime: XiaozhiRuntime) -> None:
+        """Initialize the switch."""
+        super().__init__(runtime)
+        self._attr_unique_id = f"{runtime.entry.entry_id}_text_bridge"
+        self._attr_is_on = runtime.text_bridge_enabled
+
+    @property
+    def available(self) -> bool:
+        """The switch is a local setting and stays available offline."""
+        return True
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the previous switch state."""
+        await super().async_added_to_hass()
+        last_state = await self.async_get_last_state()
+        if last_state is not None and last_state.state in ("on", "off"):
+            self._attr_is_on = last_state.state == "on"
+            self.runtime.text_bridge_enabled = self._attr_is_on
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Enable the typed-text voice bridge."""
+        self._set_enabled(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Disable the typed-text voice bridge."""
+        self._set_enabled(False)
+
+    def _set_enabled(self, enabled: bool) -> None:
+        """Update runtime flag, state, and dependent entities."""
+        self._attr_is_on = enabled
+        self.runtime.text_bridge_enabled = enabled
+        self.async_write_ha_state()
+        async_dispatcher_send(self.hass, connection_signal(self.runtime.entry.entry_id))

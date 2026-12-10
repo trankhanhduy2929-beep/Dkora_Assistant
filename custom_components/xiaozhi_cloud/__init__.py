@@ -46,7 +46,14 @@ from .runtime import XiaozhiCloudConfigEntry, XiaozhiRuntime
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.CONVERSATION, Platform.STT, Platform.TTS]
+PLATFORMS = [
+    Platform.CONVERSATION,
+    Platform.STT,
+    Platform.TTS,
+    Platform.SWITCH,
+    Platform.BUTTON,
+    Platform.SENSOR,
+]
 
 # Home Assistant 2026.11 changed config entry setup/unload to return None.
 # Older releases require a boolean, so pick the right contract at runtime.

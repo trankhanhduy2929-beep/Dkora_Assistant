@@ -231,6 +231,9 @@ class XiaozhiConversationEntity(XiaozhiBaseEntity, ConversationEntity):
     # ------------------------------------------------------------------
     async def _async_voice_text_turn(self, user_input: ConversationInput) -> str | None:
         """Speak typed text locally, then run it through the Xiaozhi voice path."""
+        if not getattr(self.runtime, "text_bridge_enabled", True):
+            _LOGGER.debug("Typed-text voice bridge is disabled by the switch")
+            return None
         if not getattr(self.runtime, "text_tts_engine", None):
             _LOGGER.debug("No secondary TTS engine configured for text chat")
             return None

@@ -162,6 +162,54 @@ async def test_unknown_tool_is_error_result() -> None:
     assert "Unknown tool" in response["result"]["content"][0]["text"]  # type: ignore[index]
 
 
+async def test_turn_tools_call_domain_service() -> None:
+    """turn_on/off/toggle resolve the entity domain and call its service."""
+    hass = _make_hass({"light.kitchen": _fake_state("light.kitchen", "off")})
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+
+    for tool_name, _expected_service in (
+        ("homeassistant_turn_on", "turn_on"),
+        ("homeassistant_turn_off", "turn_off"),
+        ("homeassistant_toggle", "toggle"),
+    ):
+        response = await handler.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {
+                    "name": tool_name,
+                    "arguments": {"entity_id": "light.kitchen"},
+                },
+            }
+        )
+        assert response["result"]["isError"] is False  # type: ignore[index]
+
+    calls = hass.services.calls  # type: ignore[attr-defined]
+    assert [call["service"] for call in calls] == ["turn_on", "turn_off", "toggle"]
+    assert all(call["domain"] == "light" for call in calls)
+    assert all(call["target"] == {"entity_id": "light.kitchen"} for call in calls)
+
+
+async def test_turn_on_light_with_brightness() -> None:
+    """turn_on passes brightness_pct for light entities."""
+    hass = _make_hass({"light.kitchen": _fake_state("light.kitchen", "off")})
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 11,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_turn_on",
+                "arguments": {"entity_id": "light.kitchen", "brightness": 40},
+            },
+        }
+    )
+    assert response["result"]["isError"] is False  # type: ignore[index]
+    assert hass.services.calls[0]["service_data"] == {"brightness_pct": 40}  # type: ignore[attr-defined]
+
+
 async def test_describe_camera_returns_image_block(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

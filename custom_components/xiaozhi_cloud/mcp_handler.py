@@ -93,6 +93,55 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "homeassistant_turn_on",
+        "description": (
+            "Turn on a device by its entity_id, e.g. a light or switch. "
+            "For lights you may also pass brightness (0-100 percent)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_id": {
+                    "type": "string",
+                    "description": "Entity ID to turn on, e.g. light.kitchen.",
+                },
+                "brightness": {
+                    "type": "integer",
+                    "description": "Optional brightness percent 0-100 for lights.",
+                },
+            },
+            "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_turn_off",
+        "description": "Turn off a device by its entity_id, e.g. a light or switch.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_id": {
+                    "type": "string",
+                    "description": "Entity ID to turn off, e.g. light.kitchen.",
+                }
+            },
+            "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_toggle",
+        "description": "Toggle a device on or off by its entity_id.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_id": {
+                    "type": "string",
+                    "description": "Entity ID to toggle, e.g. light.kitchen.",
+                }
+            },
+            "required": ["entity_id"],
+        },
+    },
+    {
         "name": "homeassistant_get_states",
         "description": (
             "Get the current state and attributes of Home Assistant entities. "
@@ -262,6 +311,12 @@ class MCPHandler:
         try:
             if name == "homeassistant_call_service":
                 data: Any = await self._call_service(arguments)
+            elif name in (
+                "homeassistant_turn_on",
+                "homeassistant_turn_off",
+                "homeassistant_toggle",
+            ):
+                data = await self._turn_entity(name, arguments)
             elif name == "homeassistant_get_states":
                 data = self._get_states(arguments)
             elif name == "homeassistant_list_entities":
@@ -343,6 +398,54 @@ class MCPHandler:
             "domain": domain,
             "service": service,
             "states": states,
+        }
+
+    async def _turn_entity(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        """Turn a single entity on/off/toggle using its domain service."""
+        entity_id = str(args.get("entity_id") or "").strip()
+        if "." not in entity_id:
+            raise ValueError("entity_id is required, e.g. light.kitchen")
+        domain = entity_id.split(".", 1)[0]
+        if not _NAME_PATTERN.match(domain):
+            raise ValueError(f"Invalid entity_id: {entity_id}")
+
+        service = {
+            "homeassistant_turn_on": "turn_on",
+            "homeassistant_turn_off": "turn_off",
+            "homeassistant_toggle": "toggle",
+        }[name]
+        service_data: dict[str, Any] = {}
+        if name == "homeassistant_turn_on" and domain == "light":
+            brightness = args.get("brightness")
+            if brightness is not None:
+                try:
+                    brightness_value = int(brightness)
+                except (TypeError, ValueError) as err:
+                    raise ValueError("brightness must be an integer 0-100") from err
+                if not 0 <= brightness_value <= 100:
+                    raise ValueError("brightness must be between 0 and 100")
+                service_data["brightness_pct"] = brightness_value
+
+        _LOGGER.info(
+            "MCP %s %s.%s target=%s",
+            name,
+            domain,
+            service,
+            entity_id,
+        )
+        await self._hass.services.async_call(
+            domain,
+            service,
+            service_data,
+            target={"entity_id": entity_id},
+            blocking=True,
+        )
+        await asyncio.sleep(0.5)
+        return {
+            "success": True,
+            "action": name,
+            "entity_id": entity_id,
+            "state": self._serialize_state(entity_id),
         }
 
     def _get_states(self, args: dict[str, Any]) -> dict[str, Any]:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from types import SimpleNamespace
 
@@ -220,6 +221,23 @@ def test_alert_voice_only_fails_request() -> None:
     assert request.error == VOICE_ONLY_ERROR
     assert request.tts_done.is_set()
     assert client._current is None
+
+
+async def test_reconnect_now_closes_and_schedules() -> None:
+    """Forcing a reconnect closes the socket and schedules a new attempt."""
+    client = _client()
+    ws = FakeWS()
+    client._ws = ws  # type: ignore[assignment]
+    client._connected = True
+
+    await client.async_reconnect_now()
+
+    assert ws.closed is True
+    assert client._ws is None
+    assert client._reconnect_task is not None
+    client._reconnect_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await client._reconnect_task
 
 
 async def test_send_text_waits_then_fails_fast_when_configured() -> None:

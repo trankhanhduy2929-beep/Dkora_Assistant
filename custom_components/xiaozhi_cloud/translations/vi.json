@@ -1,9 +1,9 @@
 {
   "config": {
-    "flow_title": "Xiaozhi Cloud",
+    "flow_title": "Dkora Assistant",
     "step": {
       "user": {
-        "title": "Xiaozhi Cloud",
+        "title": "Dkora Assistant",
         "description": "Kết nối Home Assistant với một agent trên xiaozhi.me. Integration sẽ đóng vai một thiết bị Xiaozhi ảo và dùng cloud cho STT, LLM và TTS.",
         "menu_options": {
           "activate": "Kích hoạt bằng mã 6 số",
@@ -11,7 +11,7 @@
         }
       },
       "activate": {
-        "title": "Kích hoạt Xiaozhi Cloud",
+        "title": "Kích hoạt Dkora Assistant",
         "description": "Tạo danh tính thiết bị và xin mã kích hoạt từ xiaozhi.me.\n\nLỗi: {error}"
       },
       "activation_failed": {
@@ -43,7 +43,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Tuỳ chọn Xiaozhi Cloud",
+        "title": "Tuỳ chọn Dkora Assistant",
         "description": "Chỉnh timeout và chuyển đổi âm thanh. Để trống ngôn ngữ để dùng ngôn ngữ của Home Assistant.",
         "data": {
           "response_timeout": "Timeout phản hồi (giây)",

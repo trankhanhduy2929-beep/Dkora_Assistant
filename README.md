@@ -1,9 +1,9 @@
-# Xiaozhi Cloud cho Home Assistant
+# Dkora Assistant cho Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=trankhanhduy2929-beep&repository=xiaozhi_cloud&category=integration)
 
-Đưa **Xiaozhi Cloud (xiaozhi.me)** vào Home Assistant Assist thành một trợ lý thoại: STT → LLM → TTS trong một phiên WebSocket duy nhất. Không cần Whisper, Piper hay một LLM riêng.
+Đưa **Dkora Assistant** (kết nối tới Xiaozhi Cloud trên xiaozhi.me) vào Home Assistant Assist thành một trợ lý thoại: STT → LLM → TTS trong một phiên WebSocket duy nhất. Không cần Whisper, Piper hay một LLM riêng.
 
 > Đây là custom integration (HACS), không phải add-on. Chạy trực tiếp trong Home Assistant, không cần quyền Supervisor.
 
@@ -18,6 +18,8 @@
 - **Tự kết nối lại**, tự gia hạn token qua OTA khi cloud từ chối token cũ.
 - **Cache theo pipeline**: một request Xiaozhi phục vụ cả ba tầng STT/Conversation/TTS, không gọi cloud hai lần.
 - **Chuyển Opus ↔ PCM bằng FFmpeg**, không cần thư viện native Opus.
+- **Entity điều khiển kèm theo**: switch bật/tắt cầu nối text, button kết nối lại ngay, sensor báo trạng thái/phiên kết nối và engine TTS đang dùng.
+- **Dashboard mẫu** (`docs/dkora-dashboard.yaml`): import vào Lovelace để chat bằng text, bấm lệnh nhanh, xem camera và trạng thái kết nối.
 - Cấu hình hoàn toàn qua UI, có chẩn đoán (Diagnostics) và log debug.
 
 ## Cách hoạt động
@@ -26,19 +28,21 @@
 Bạn nói (Voice PE / ESP32 satellite / app HA)
         │  PCM 16 kHz
         ▼
-Xiaozhi Cloud STT  ──WebSocket──▶  Xiaozhi Cloud
+Dkora Assistant STT  ──WebSocket──▶  Xiaozhi Cloud
         │  trả transcript ngay          │
         ▼                               │ STT + LLM + TTS
-Xiaozhi Cloud Conversation              │
+Dkora Assistant Conversation        │
         │  chờ kết quả LLM              │
         ▼                               │
-Xiaozhi Cloud TTS  ◀──audio Opus 24 kHz─┘
+Dkora Assistant TTS  ◀──audio Opus 24 kHz─┘
         │  Opus → WAV
         ▼
 Loa phát câu trả lời
 ```
 
-Home Assistant gọi ba tầng pipeline bằng ba entity riêng nhưng không truyền cùng một request ID. Integration ghép ba tầng bằng nội dung văn bản và một cache FIFO có TTL. Vì vậy **phải chọn cả ba entity Xiaozhi Cloud** trong cùng một pipeline.
+Home Assistant gọi ba tầng pipeline bằng ba entity riêng nhưng không truyền cùng một request ID. Integration ghép ba tầng bằng nội dung văn bản và một cache FIFO có TTL. Vì vậy **phải chọn cả ba entity Dkora Assistant** trong cùng một pipeline.
+
+Tên hiển thị là **Dkora Assistant**. Domain kỹ thuật vẫn giữ `xiaozhi_cloud` để các cài đặt hiện có (config entry, pipeline, entity ID) không bị mất khi nâng cấp. Bản cài mới cũng dùng domain này, chỉ khác tên hiển thị.
 
 ## Yêu cầu
 
@@ -53,7 +57,7 @@ Home Assistant gọi ba tầng pipeline bằng ba entity riêng nhưng không tr
 
 1. HACS → menu ba chấm → **Custom repositories**.
 2. Thêm URL `https://github.com/trankhanhduy2929-beep/xiaozhi_cloud`, category **Integration**.
-3. Tìm **Xiaozhi Cloud** → **Download**.
+3. Tìm **Dkora Assistant** → **Download**.
 4. Khởi động lại Home Assistant.
 
 ### Thủ công
@@ -62,7 +66,7 @@ Copy thư mục `custom_components/xiaozhi_cloud` vào `config/custom_components
 
 ## Kích hoạt
 
-1. **Settings → Devices & services → Add integration → Xiaozhi Cloud**.
+1. **Settings → Devices & services → Add integration → Dkora Assistant**.
 2. Chọn **Activate with a 6-digit code**.
 3. Home Assistant hiện mã 6 số và tự chờ.
 4. Trên [xiaozhi.me](https://xiaozhi.me), vào **Console**, chọn agent, bấm **Add device**, nhập mã 6 số.
@@ -80,24 +84,34 @@ Nếu đã có WebSocket URL + token (ví dụ lấy từ app hoặc server khá
 
 1. **Settings → Voice assistants → Add assistant** (hoặc sửa pipeline đang dùng).
 2. Chọn:
-   - **Speech-to-text**: `Xiaozhi Cloud Speech-to-text`
-   - **Conversation agent**: `Xiaozhi Cloud`
-   - **Text-to-speech**: `Xiaozhi Cloud Text-to-speech`
+   - **Speech-to-text**: `Dkora Assistant Speech-to-text`
+   - **Conversation agent**: `Dkora Assistant`
+   - **Text-to-speech**: `Dkora Assistant Text-to-speech`
 3. Ngôn ngữ: chọn ngôn ngữ agent Xiaozhi của bạn đang dùng (ví dụ `vi`, `vi-VN`).
 4. **Tắt "Prefer local intents"** nếu muốn mọi câu nói đều đi qua Xiaozhi. Nếu bật, HA sẽ xử lý các intent cục bộ (bật đèn, ...) trước. Không có audio Xiaozhi cho phần trả lời đó, nên TTS trả im lặng.
 5. Lưu và thử bằng Voice PE, ESP32 satellite hoặc micro của app HA.
 
 ### Chat văn bản
 
-Mở Assist, chọn conversation agent **Xiaozhi Cloud**, gõ câu hỏi. Không cần micro.
+Mở Assist, chọn conversation agent **Dkora Assistant**, gõ câu hỏi. Không cần micro.
 
 Cloud chính thức không nhận text dài qua `listen/detect`, nên integration tự đọc câu gõ tay bằng một TTS engine phụ (mặc định tự chọn Google Translate, ví dụ `tts.google_vi_com`, hoặc Piper), gửi audio lên Xiaozhi như một lượt nói thật, rồi trả lời và phát audio TTS. Cách này cho phép cả chat dài lẫn điều khiển thiết bị bằng text.
 
-Chọn engine tại **Settings → Devices & services → Xiaozhi Cloud → Configure → Text-to-voice engine**. Để trống để tự chọn. Nếu chưa có engine phụ, integration báo rõ thay vì treo chờ timeout; lệnh thoại vẫn hoạt động bình thường.
+Chọn engine tại **Settings → Devices & services → Dkora Assistant → Configure → Text-to-voice engine**. Để trống để tự chọn. Nếu chưa có engine phụ, integration báo rõ thay vì treo chờ timeout; lệnh thoại vẫn hoạt động bình thường.
+
+## Dashboard mẫu
+
+File `docs/dkora-dashboard.yaml` là một Lovelace dashboard dựng sẵn bằng card mặc định của HA (không cần HACS card phụ):
+
+1. Vào **Settings → Dashboards → Add dashboard** (hoặc sửa dashboard hiện có).
+2. Thêm view, bấm menu ⋮ → **Edit dashboard** → ⋮ → **Raw configuration editor**, dán nội dung file.
+3. Sửa các entity còn là placeholder (camera) và nội dung nút lệnh cho đúng nhà anh, rồi lưu.
+
+Dashboard gồm: ô chat Assist, nút lệnh nhanh (gọi `conversation.process`), trạng thái kết nối, switch cầu nối text, nút kết nối lại và thẻ camera để hỏi tả ảnh.
 
 ## Tuỳ chọn
 
-**Settings → Devices & services → Xiaozhi Cloud → Configure**
+**Settings → Devices & services → Dkora Assistant → Configure**
 
 | Tuỳ chọn | Mặc định | Ý nghĩa |
 |---|---|---|
@@ -107,7 +121,7 @@ Chọn engine tại **Settings → Devices & services → Xiaozhi Cloud → Conf
 | Language override | trống | Ghi đè ngôn ngữ gửi lên cloud. Trống = dùng ngôn ngữ HA. |
 | Text-to-voice engine | trống | Engine đọc câu gõ tay trước khi gửi Xiaozhi. Trống = tự chọn Google Translate/Piper. |
 
-## Giới hạn của phiên bản 0.1
+## Giới hạn
 
 - **TTS không tổng hợp văn bản tuỳ ý.** Protocol cloud không có endpoint "đọc câu này"; audio TTS luôn gắn với một request STT+LLM. Vì vậy notification, automation `tts.speak` hay local intent không có audio Xiaozhi sẽ nhận một đoạn **im lặng ngắn** để pipeline không lỗi. Muốn đọc thông báo, dùng một TTS engine khác cho automation đó.
 - **Chat văn bản cần một TTS engine phụ** để đọc câu gõ tay. Google Translate miễn phí hoạt động tốt; Piper cũng được. Cách này thêm một chặng TTS + ASR nên chậm hơn nói trực tiếp vài giây.
@@ -125,7 +139,7 @@ Chọn engine tại **Settings → Devices & services → Xiaozhi Cloud → Conf
 
 ### Entry báo "Retrying setup" / Unavailable
 - Kiểm tra Internet và trạng thái cloud.
-- Xem Diagnostics: **Settings → Devices & services → Xiaozhi Cloud → Download diagnostics**. Token đã được che.
+- Xem Diagnostics: **Settings → Devices & services → Dkora Assistant → Download diagnostics**. Token đã được che.
 - Nếu token hết hạn, integration tự gọi OTA để lấy token mới. Nếu thiết bị bị xoá khỏi xiaozhi.me, cần xoá entry và kích hoạt lại.
 
 ### Có transcript nhưng không có câu trả lời
@@ -141,7 +155,7 @@ logger:
 
 ### Không có tiếng
 - Kiểm tra `ffmpeg -version` trong môi trường HA.
-- Chọn đủ **cả ba** entity Xiaozhi Cloud trong pipeline.
+- Chọn đủ **cả ba** entity Dkora Assistant trong pipeline.
 - Tắt **Prefer local intents**.
 - Xem log TTS: integration trả im lặng khi không tìm thấy audio khớp.
 

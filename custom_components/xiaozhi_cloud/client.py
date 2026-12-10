@@ -302,6 +302,15 @@ class XiaozhiClient:
         self._fail_current("Integration is shutting down")
         self._notify_connection_change()
 
+    async def async_reconnect_now(self) -> None:
+        """Close the current socket and schedule a fresh reconnect."""
+        self._refresh_requested = False
+        await self._async_close_ws()
+        self._fail_current("Reconnect requested")
+        self._notify_connection_change()
+        if not self._closing:
+            self._schedule_reconnect()
+
     async def _async_close_ws(self) -> None:
         """Close the current WebSocket and stop its reader."""
         ws = self._ws
