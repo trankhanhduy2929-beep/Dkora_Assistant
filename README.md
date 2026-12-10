@@ -1,7 +1,7 @@
 # Dkora Assistant cho Home Assistant
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=trankhanhduy2929-beep&repository=xiaozhi_cloud&category=integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=trankhanhduy2929-beep&repository=Dkora_Assistant&category=integration)
 
 Đưa **Dkora Assistant** (kết nối tới Xiaozhi Cloud trên xiaozhi.me) vào Home Assistant Assist thành một trợ lý thoại: STT → LLM → TTS trong một phiên WebSocket duy nhất. Không cần Whisper, Piper hay một LLM riêng.
 
@@ -56,7 +56,7 @@ Tên hiển thị là **Dkora Assistant**. Domain kỹ thuật vẫn giữ `xiao
 ### HACS (khuyến nghị)
 
 1. HACS → menu ba chấm → **Custom repositories**.
-2. Thêm URL `https://github.com/trankhanhduy2929-beep/xiaozhi_cloud`, category **Integration**.
+2. Thêm URL `https://github.com/trankhanhduy2929-beep/Dkora_Assistant`, category **Integration**.
 3. Tìm **Dkora Assistant** → **Download**.
 4. Khởi động lại Home Assistant.
 
