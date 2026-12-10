@@ -13,6 +13,7 @@
 - **Voice pipeline ba tầng**: nói → Xiaozhi nhận dạng → LLM trả lời → Xiaozhi đọc → loa phát.
 - **Chat văn bản** trong Assist cũng dùng Xiaozhi LLM.
 - **Điều khiển thiết bị HA qua MCP**: agent gọi được service Home Assistant (bật/tắt/toggle thiết bị, độ sáng đèn, xem trạng thái, liệt kê thiết bị/khu vực) ngay trên kênh thiết bị, không cần MCP endpoint riêng trên xiaozhi.me.
+- **Điều khiển theo tên/room**: nói “bật đèn nhà tắm” thay vì đọc entity_id. Integration tự tìm theo tên, alias, khu vực, kể cả không dấu (`den nha tam` khớp `switch.den_nha_tam`), và trả danh sách để hỏi lại nếu mơ hồ.
 - **Tả ảnh từ camera**: agent chụp snapshot từ camera HA (`homeassistant_describe_camera`) và mô tả người/vật/sự việc trong ảnh, kể cả hỏi cụ thể như “phòng khách có ai không?”.
 - **Skills bật/tắt được trên dashboard**: Smart Home, Camera, Media (phát nhạc/âm lượng), Climate (nhiệt độ máy lạnh), Automations & Scenes (chạy script, bật/tắt tự động hoá), Timers, Notify, System và Home Status (tổng quan đèn/khóa/cửa/máy lạnh/người trong nhà). Tắt skill nào thì agent không còn thấy tool của skill đó.
 - **Kích hoạt OTA** bằng mã 6 số, giống thiết bị ESP32 thật.

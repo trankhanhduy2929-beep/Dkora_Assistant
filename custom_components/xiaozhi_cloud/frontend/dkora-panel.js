@@ -20,7 +20,7 @@ const DEFAULT_CONFIG = {
 };
 
 const FALLBACK_SKILLS = [
-  { key: "home", name: "Smart Home", icon: "mdi:home-automation", description: "Bật/tắt, độ sáng, trạng thái thiết bị", entity_id: "switch.dkora_assistant_skill_smart_home" },
+  { key: "home", name: "Smart Home", icon: "mdi:home-automation", description: "Bật/tắt theo tên, độ sáng, trạng thái thiết bị", entity_id: "switch.dkora_assistant_skill_smart_home" },
   { key: "camera", name: "Camera", icon: "mdi:cctv", description: "Xem và mô tả hình ảnh camera", entity_id: "switch.dkora_assistant_skill_camera" },
   { key: "media", name: "Media", icon: "mdi:speaker", description: "Phát nhạc, âm lượng, chuyển bài", entity_id: "switch.dkora_assistant_skill_media" },
   { key: "climate", name: "Climate", icon: "mdi:thermostat", description: "Nhiệt độ và chế độ máy lạnh", entity_id: "switch.dkora_assistant_skill_climate" },

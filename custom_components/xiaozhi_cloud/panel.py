@@ -34,7 +34,7 @@ SKILLS: list[dict[str, str]] = [
         "key": "home",
         "name": "Smart Home",
         "icon": "mdi:home-automation",
-        "description": "Bật/tắt, độ sáng, trạng thái thiết bị",
+        "description": "Bật/tắt theo tên, độ sáng, trạng thái thiết bị",
     },
     {
         "key": "camera",

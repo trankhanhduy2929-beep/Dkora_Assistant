@@ -444,3 +444,125 @@ async def test_automation_notify_system_and_summary_tools() -> None:
     assert payload["lights"]["on"] == 1
     assert payload["locks"]["locked"] == 1
     assert payload["people"]["home"] == ["Dad"]
+
+
+async def test_find_entity_matches_vietnamese_name() -> None:
+    """Accent-insensitive search finds a switch named Đèn nhà tắm."""
+    hass = _make_hass(
+        {
+            "switch.den_nha_tam": _fake_state(
+                "switch.den_nha_tam", "off", friendly_name="Đèn nhà tắm"
+            ),
+            "light.bedroom": _fake_state(
+                "light.bedroom", "on", friendly_name="Đèn phòng ngủ"
+            ),
+        }
+    )
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 30,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_find_entity",
+                "arguments": {"query": "đèn nhà tắm"},
+            },
+        }
+    )
+    payload = json.loads(response["result"]["content"][0]["text"])  # type: ignore[index]
+    assert payload["count"] >= 1
+    assert payload["matches"][0]["entity_id"] == "switch.den_nha_tam"
+
+
+async def test_turn_on_by_name_switch() -> None:
+    """By-name control resolves switch.den_nha_tam and calls switch.turn_on."""
+    hass = _make_hass(
+        {
+            "switch.den_nha_tam": _fake_state(
+                "switch.den_nha_tam", "off", friendly_name="Đèn nhà tắm"
+            ),
+        }
+    )
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 31,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_turn_on_by_name",
+                "arguments": {"name": "đèn nhà tắm"},
+            },
+        }
+    )
+    assert response["result"]["isError"] is False  # type: ignore[index]
+    calls = hass.services.calls  # type: ignore[attr-defined]
+    assert calls[0]["domain"] == "switch"
+    assert calls[0]["service"] == "turn_on"
+    assert calls[0]["target"] == {"entity_id": "switch.den_nha_tam"}
+
+
+async def test_turn_on_by_name_ambiguous_does_not_act() -> None:
+    """Ambiguous names return candidates instead of switching something."""
+    hass = _make_hass(
+        {
+            "switch.den_nha_tam": _fake_state(
+                "switch.den_nha_tam", "off", friendly_name="Đèn nhà tắm"
+            ),
+            "switch.den_nha_tam_2": _fake_state(
+                "switch.den_nha_tam_2", "off", friendly_name="Đèn nhà tắm 2"
+            ),
+        }
+    )
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 32,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_turn_on_by_name",
+                "arguments": {"name": "đèn nhà tắm"},
+            },
+        }
+    )
+    payload = json.loads(response["result"]["content"][0]["text"])  # type: ignore[index]
+    assert payload["success"] is False
+    assert payload["reason"] == "multiple_matches"
+    assert len(payload["matches"]) >= 2
+    assert hass.services.calls == []  # type: ignore[attr-defined]
+
+
+async def test_list_light_includes_light_like_switch() -> None:
+    """A switch whose name looks like a light appears in domain=light."""
+    hass = _make_hass(
+        {
+            "switch.den_nha_tam": _fake_state(
+                "switch.den_nha_tam", "off", friendly_name="Đèn nhà tắm"
+            ),
+            "switch.coffee": _fake_state(
+                "switch.coffee", "off", friendly_name="Máy cà phê"
+            ),
+            "light.bedroom": _fake_state(
+                "light.bedroom", "on", friendly_name="Đèn phòng ngủ"
+            ),
+        }
+    )
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 33,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_list_entities",
+                "arguments": {"domain": "light"},
+            },
+        }
+    )
+    payload = json.loads(response["result"]["content"][0]["text"])  # type: ignore[index]
+    ids = {entity["entity_id"] for entity in payload["entities"]}
+    assert "switch.den_nha_tam" in ids
+    assert "light.bedroom" in ids
+    assert "switch.coffee" not in ids

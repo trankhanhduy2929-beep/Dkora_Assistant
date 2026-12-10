@@ -28,6 +28,7 @@ import io
 import json
 import logging
 import re
+import unicodedata
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -96,7 +97,10 @@ TOOLS: list[dict[str, Any]] = [
         "name": "homeassistant_turn_on",
         "description": (
             "Turn on a device by its entity_id, e.g. a light or switch. "
-            "For lights you may also pass brightness (0-100 percent)."
+            "Use this only when you know the exact entity_id. If the user "
+            "gives a room/device name (e.g. đèn nhà tắm), use "
+            "homeassistant_turn_on_by_name instead. For lights you may "
+            "also pass brightness (0-100 percent)."
         ),
         "inputSchema": {
             "type": "object",
@@ -115,7 +119,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "homeassistant_turn_off",
-        "description": "Turn off a device by its entity_id, e.g. a light or switch.",
+        "description": "Turn off a device by its entity_id. Use homeassistant_turn_off_by_name when the user gives a name/room instead of an entity_id.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -129,7 +133,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "homeassistant_toggle",
-        "description": "Toggle a device on or off by its entity_id.",
+        "description": "Toggle a device by its entity_id. Use homeassistant_toggle_by_name when the user gives a name/room instead of an entity_id.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -139,6 +143,86 @@ TOOLS: list[dict[str, Any]] = [
                 }
             },
             "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_find_entity",
+        "description": (
+            "Search Home Assistant entities by name, room, alias or entity_id. "
+            "Use this before telling the user a device does not exist. "
+            "Vietnamese names without accents also match, so 'den nha tam' "
+            "finds 'Đèn nhà tắm' and switch.den_nha_tam."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Name, room or entity_id to search for.",
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum matches (default 8).",
+                },
+            },
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "homeassistant_get_state_by_name",
+        "description": (
+            "Get the state of a device by its spoken name or room, without "
+            "needing its entity_id. Use for questions like 'đèn nhà tắm có "
+            "đang bật không?'."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Device or room name."}
+            },
+            "required": ["name"],
+        },
+    },
+    {
+        "name": "homeassistant_turn_on_by_name",
+        "description": (
+            "Turn on a device by its spoken name or room. Use this when the "
+            "user says 'bật đèn nhà tắm' instead of giving an entity_id. "
+            "The integration resolves the name itself. For lights you may "
+            "also pass brightness (0-100 percent)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Device or room name."},
+                "brightness": {
+                    "type": "integer",
+                    "description": "Optional brightness percent 0-100 for lights.",
+                },
+            },
+            "required": ["name"],
+        },
+    },
+    {
+        "name": "homeassistant_turn_off_by_name",
+        "description": "Turn off a device by its spoken name or room.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Device or room name."}
+            },
+            "required": ["name"],
+        },
+    },
+    {
+        "name": "homeassistant_toggle_by_name",
+        "description": "Toggle a device by its spoken name or room.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Device or room name."}
+            },
+            "required": ["name"],
         },
     },
     {
@@ -165,7 +249,9 @@ TOOLS: list[dict[str, Any]] = [
         "description": (
             "List Home Assistant entities with their current state. Use this "
             "to discover entity IDs when the user asks about devices you do "
-            "not know yet. Optionally filter by domain such as light or sensor."
+            "not know yet. Optionally filter by domain such as light or sensor. "
+            "For domain=light it also includes switch entities that look like "
+            "lights (e.g. a relay named Đèn nhà tắm)."
         ),
         "inputSchema": {
             "type": "object",
@@ -429,6 +515,11 @@ TOOL_SKILLS: dict[str, str] = {
     "homeassistant_turn_on": "home",
     "homeassistant_turn_off": "home",
     "homeassistant_toggle": "home",
+    "homeassistant_find_entity": "home",
+    "homeassistant_get_state_by_name": "home",
+    "homeassistant_turn_on_by_name": "home",
+    "homeassistant_turn_off_by_name": "home",
+    "homeassistant_toggle_by_name": "home",
     "homeassistant_get_states": "home",
     "homeassistant_list_entities": "home",
     "homeassistant_get_areas": "home",
@@ -452,6 +543,74 @@ TOOL_SKILLS: dict[str, str] = {
     "homeassistant_home_summary": "status",
 }
 """Tool name -> skill pack that enables it."""
+
+_CONTROLLABLE_DOMAINS = frozenset(
+    {
+        "light",
+        "switch",
+        "fan",
+        "input_boolean",
+        "climate",
+        "media_player",
+        "cover",
+        "scene",
+        "script",
+        "automation",
+        "vacuum",
+    }
+)
+_LIGHT_KEYWORDS = (
+    "den",
+    "light",
+    "lamp",
+    "led",
+    "downlight",
+    "bulb",
+    "spot",
+    "floodlight",
+)
+
+
+def _normalize_entity_text(value: object) -> str:
+    """Normalize names/entity IDs for accent-insensitive matching."""
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    text = text.replace("đ", "d").replace("Đ", "D")
+    text = re.sub(r"[_\-./]+", " ", text.lower())
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _is_light_like(state: Any) -> bool:
+    """Return True when a switch entity looks like a light."""
+    text = " ".join(
+        (
+            _normalize_entity_text(state.entity_id),
+            _normalize_entity_text(state.attributes.get("friendly_name")),
+        )
+    )
+    return any(keyword in text for keyword in _LIGHT_KEYWORDS)
+
+
+def _supports_action(domain: str, action: str) -> bool:
+    """Return whether a domain supports on/off/toggle for the by-name tools."""
+    if domain == "scene":
+        return action == "on"
+    if domain == "script":
+        return action in ("on", "off")
+    if domain in ("automation", "cover", "vacuum"):
+        return action in ("on", "off", "toggle")
+    return domain in _CONTROLLABLE_DOMAINS
+
+
+def _service_for_action(domain: str, action: str) -> str:
+    """Map an action to the domain-specific service name."""
+    if domain == "cover":
+        return {"on": "open_cover", "off": "close_cover", "toggle": "toggle"}[action]
+    if domain == "vacuum":
+        return {"on": "start", "off": "stop", "toggle": "toggle"}[action]
+    if domain == "script":
+        return "turn_on" if action == "on" else "turn_off"
+    return {"on": "turn_on", "off": "turn_off", "toggle": "toggle"}[action]
 
 
 class MCPHandler:
@@ -559,6 +718,16 @@ class MCPHandler:
                 "homeassistant_toggle",
             ):
                 data = await self._turn_entity(name, arguments)
+            elif name in (
+                "homeassistant_turn_on_by_name",
+                "homeassistant_turn_off_by_name",
+                "homeassistant_toggle_by_name",
+            ):
+                data = await self._turn_by_name(name, arguments)
+            elif name == "homeassistant_find_entity":
+                data = self._find_entity_tool(arguments)
+            elif name == "homeassistant_get_state_by_name":
+                data = self._get_state_by_name(arguments)
             elif name == "homeassistant_get_states":
                 data = self._get_states(arguments)
             elif name == "homeassistant_list_entities":
@@ -979,6 +1148,173 @@ class MCPHandler:
             },
         }
 
+    def _find_entities(
+        self,
+        query: str,
+        *,
+        limit: int = 8,
+        controllable_only: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Find entities by accent-insensitive name, alias, area or entity_id."""
+        query_norm = _normalize_entity_text(query)
+        if not query_norm:
+            return []
+
+        tokens = query_norm.split()
+        try:
+            from homeassistant.helpers import area_registry as ar
+            from homeassistant.helpers import entity_registry as er
+
+            registry = er.async_get(self._hass)
+            area_registry = ar.async_get(self._hass)
+        except Exception:
+            registry = None
+            area_registry = None
+
+        results: list[dict[str, Any]] = []
+        for state in self._hass.states.async_all():
+            domain = state.entity_id.split(".", 1)[0]
+            if controllable_only and domain not in _CONTROLLABLE_DOMAINS:
+                continue
+
+            name = str(state.attributes.get("friendly_name") or "")
+            entity_norm = _normalize_entity_text(state.entity_id)
+            name_norm = _normalize_entity_text(name)
+            alias_norm = ""
+            area_name = ""
+            if registry is not None:
+                entry = registry.async_get(state.entity_id)
+                if entry is not None:
+                    aliases = getattr(entry, "aliases", []) or []
+                    alias_norm = " ".join(
+                        _normalize_entity_text(alias) for alias in aliases
+                    )
+                    area_id = _entry_area_id(self._hass, registry, entry)
+                    if area_id and area_registry is not None:
+                        area = area_registry.async_get_area(area_id)
+                        area_name = _normalize_entity_text(area.name) if area else ""
+
+            haystack = " ".join(
+                part for part in (entity_norm, name_norm, alias_norm, area_name) if part
+            )
+            score = 0
+            if query_norm in (name_norm, entity_norm):
+                score = 100
+            elif query_norm in name_norm:
+                score = 90
+            elif query_norm in entity_norm:
+                score = 85
+            elif query_norm in alias_norm or query_norm in area_name:
+                score = 80
+            elif tokens and all(token in haystack for token in tokens):
+                score = 65
+            else:
+                matched = sum(1 for token in tokens if token in haystack)
+                if matched >= max(2, len(tokens) - 1):
+                    score = 45
+
+            if not score:
+                continue
+            results.append(
+                {
+                    "entity_id": state.entity_id,
+                    "name": name or state.entity_id,
+                    "domain": domain,
+                    "state": state.state,
+                    "area": area_name or None,
+                    "score": score,
+                }
+            )
+
+        results.sort(key=lambda item: (-item["score"], item["entity_id"]))
+        return results[: max(1, min(limit, 20))]
+
+    def _find_entity_tool(self, args: dict[str, Any]) -> dict[str, Any]:
+        """Handle homeassistant_find_entity."""
+        query = str(args.get("query") or "").strip()
+        if not query:
+            raise ValueError("query is required")
+        try:
+            limit = int(args.get("limit") or 8)
+        except (TypeError, ValueError):
+            limit = 8
+        matches = self._find_entities(query, limit=limit)
+        return {"query": query, "count": len(matches), "matches": matches}
+
+    def _get_state_by_name(self, args: dict[str, Any]) -> dict[str, Any]:
+        """Handle homeassistant_get_state_by_name."""
+        name = str(args.get("name") or "").strip()
+        if not name:
+            raise ValueError("name is required")
+        matches = self._find_entities(name, limit=8)
+        if not matches:
+            return {"success": False, "reason": "not_found", "query": name}
+        if len(matches) > 1 and not (
+            matches[0]["score"] >= 90 and matches[1]["score"] < 70
+        ):
+            return {
+                "success": False,
+                "reason": "multiple_matches",
+                "query": name,
+                "matches": matches[:5],
+            }
+        match = matches[0]
+        return {
+            "success": True,
+            "query": name,
+            "match": match,
+            "state": self._serialize_state(match["entity_id"]),
+        }
+
+    async def _turn_by_name(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        """Turn on/off/toggle the best entity matching a spoken name."""
+        query = str(args.get("name") or "").strip()
+        if not query:
+            raise ValueError("name is required")
+        action = {
+            "homeassistant_turn_on_by_name": "on",
+            "homeassistant_turn_off_by_name": "off",
+            "homeassistant_toggle_by_name": "toggle",
+        }[name]
+
+        matches = [
+            match
+            for match in self._find_entities(query, limit=8, controllable_only=True)
+            if _supports_action(match["domain"], action)
+        ]
+        if not matches:
+            return {"success": False, "reason": "not_found", "query": query}
+        if len(matches) > 1 and not (
+            matches[0]["score"] >= 90 and matches[1]["score"] < 70
+        ):
+            return {
+                "success": False,
+                "reason": "multiple_matches",
+                "query": query,
+                "matches": matches[:5],
+            }
+
+        target = matches[0]
+        service = _service_for_action(target["domain"], action)
+        service_data: dict[str, Any] = {}
+        if action == "on" and target["domain"] == "light":
+            brightness = args.get("brightness")
+            if brightness is not None:
+                try:
+                    brightness_value = int(brightness)
+                except (TypeError, ValueError) as err:
+                    raise ValueError("brightness must be an integer 0-100") from err
+                if not 0 <= brightness_value <= 100:
+                    raise ValueError("brightness must be between 0 and 100")
+                service_data["brightness_pct"] = brightness_value
+
+        result = await self._call_entity_service(
+            target["entity_id"], service, service_data
+        )
+        result["query"] = query
+        result["matched_name"] = target["name"]
+        return result
+
     def _get_states(self, args: dict[str, Any]) -> dict[str, Any]:
         """Return current states for the requested entities."""
         raw_ids = args.get("entity_ids") or args.get("entity_id")
@@ -1004,13 +1340,23 @@ class MCPHandler:
         entities: list[dict[str, Any]] = []
         total = 0
         for state in self._hass.states.async_all():
-            if domain and not state.entity_id.startswith(f"{domain}."):
+            state_domain = state.entity_id.split(".", 1)[0]
+            if domain == "light":
+                # Many installs expose lights as switches (e.g. a smart
+                # relay named "Đèn nhà tắm"). Include switch entities that
+                # look like lights so the agent can find them.
+                if state_domain != "light" and not (
+                    state_domain == "switch" and _is_light_like(state)
+                ):
+                    continue
+            elif domain and state_domain != domain:
                 continue
             total += 1
             if len(entities) < limit:
                 entities.append(
                     {
                         "entity_id": state.entity_id,
+                        "domain": state_domain,
                         "state": state.state,
                         "friendly_name": state.attributes.get("friendly_name"),
                     }
