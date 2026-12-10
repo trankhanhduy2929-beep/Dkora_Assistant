@@ -106,10 +106,22 @@ def build_panel_config(
         }
         for skill in SKILLS
     ]
+    media_players = [
+        {
+            "entity_id": state.entity_id,
+            "name": str(state.attributes.get("friendly_name") or state.entity_id),
+        }
+        for state in hass.states.async_all()
+        if state.entity_id.startswith("media_player.")
+        and state.state not in ("unavailable", "unknown")
+    ]
+
     return {
         "title": NAME,
         "version": VERSION,
         "language": language,
+        "entry_id": entry_id,
+        "media_players": media_players,
         "agent_id": entity_ids.get("conversation", "conversation.dkora_assistant"),
         "stt_id": entity_ids.get("stt", "stt.dkora_assistant_speech_to_text"),
         "tts_id": entity_ids.get("tts", "tts.dkora_assistant_text_to_speech"),

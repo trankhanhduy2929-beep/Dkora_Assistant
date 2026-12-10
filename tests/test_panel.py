@@ -27,15 +27,24 @@ def _entity_ids() -> dict[str, str]:
 
 def test_build_panel_config(monkeypatch) -> None:
     """The panel config carries entity IDs and all skill switches."""
+
+    class FakeStates:
+        def async_all(self):
+            return []
+
     monkeypatch.setattr(
         "custom_components.xiaozhi_cloud.dashboard._resolve_entity_ids",
         lambda hass, entry_id: _entity_ids(),
     )
-    config = panel.build_panel_config(object(), "entry", "vi")
+    config = panel.build_panel_config(
+        type("Hass", (), {"states": FakeStates()})(), "entry", "vi"
+    )
     assert config["agent_id"] == "conversation.dkora_assistant"
     assert config["sensor_id"] == "sensor.dkora_assistant_connection"
     assert config["text_bridge_id"] == "switch.dkora_assistant_text_bridge"
     assert config["language"] == "vi"
+    assert config["entry_id"] == "entry"
+    assert config["media_players"] == []
     assert len(config["skills"]) == 9
     assert all(skill["entity_id"].startswith("switch.") for skill in config["skills"])
 

@@ -16,6 +16,8 @@ const DEFAULT_CONFIG = {
   sensor_id: "sensor.dkora_assistant_connection",
   text_bridge_id: "switch.dkora_assistant_text_bridge",
   reconnect_id: "button.dkora_assistant_reconnect",
+  entry_id: "",
+  media_players: [],
   skills: [],
 };
 
@@ -61,6 +63,7 @@ class DkoraAssistantPanel extends HTMLElement {
     this._config = null;
     this._mounted = false;
     this._busy = false;
+    this._announcing = false;
     this._messages = [
       {
         role: "assistant",
@@ -77,6 +80,7 @@ class DkoraAssistantPanel extends HTMLElement {
       this._config.skills = FALLBACK_SKILLS;
     }
     this._ensureMounted();
+    this._renderMediaPlayers();
     this._renderSkills();
     this._update();
   }
@@ -95,6 +99,7 @@ class DkoraAssistantPanel extends HTMLElement {
     this._cacheElements();
     this._bindEvents();
     this._renderMessages();
+    this._renderMediaPlayers();
     this._renderSkills();
     this._update();
   }
@@ -227,7 +232,7 @@ class DkoraAssistantPanel extends HTMLElement {
         .send:hover { transform: translateY(-1px); }
         .send:disabled { opacity: .45; cursor: not-allowed; transform: none; }
         .side { display: flex; flex-direction: column; gap: 20px; }
-        .status-card, .skills-card, .tips-card { padding: 18px 20px; }
+        .status-card, .skills-card, .tips-card, .announce-card { padding: 18px 20px; }
         .status-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px dashed color-mix(in srgb, var(--divider-color) 45%, transparent); }
         .status-row:last-of-type { border-bottom: 0; }
         .status-label { color: var(--secondary-text-color); font-size: 12px; }
@@ -254,6 +259,17 @@ class DkoraAssistantPanel extends HTMLElement {
         .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2); transition: transform .2s ease; }
         .switch input:checked { background: var(--primary-color); }
         .switch input:checked::after { transform: translateX(18px); }
+        .announce-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+        .announce-form select, .announce-form input {
+          width: 100%; border: 1px solid color-mix(in srgb, var(--divider-color) 70%, transparent);
+          background: color-mix(in srgb, var(--secondary-background-color) 70%, transparent);
+          color: var(--primary-text-color); border-radius: 12px; padding: 10px 12px;
+          font: inherit; font-size: 13px;
+        }
+        .announce-form select:focus-visible, .announce-form input:focus-visible {
+          outline: 2px solid var(--primary-color); outline-offset: 1px;
+        }
+        .announce-status { font-size: 11px; color: var(--secondary-text-color); min-height: 14px; }
         .tips { color: var(--secondary-text-color); font-size: 12px; line-height: 1.6; }
         .tips strong { color: var(--primary-text-color); }
         .version { font-size: 11px; color: var(--secondary-text-color); margin-top: 6px; }
@@ -308,6 +324,16 @@ class DkoraAssistantPanel extends HTMLElement {
               <div class="status-row"><span class="status-label">Phiên bản</span><span class="status-value" id="version">—</span></div>
               <button class="reconnect" id="reconnect" type="button">Kết nối lại</button>
             </section>
+            <section class="card announce-card" id="announce-card" aria-label="Thông báo qua loa">
+              <div class="card-title">Thông báo loa</div>
+              <div class="card-sub">Agent đọc lại nội dung bằng giọng Xiaozhi</div>
+              <div class="announce-form">
+                <select id="announce-target" aria-label="Chọn loa"></select>
+                <input id="announce-text" type="text" placeholder="Nội dung thông báo…" aria-label="Nội dung thông báo" />
+                <button class="reconnect" id="announce-send" type="button">Phát thông báo</button>
+                <div class="announce-status" id="announce-status"></div>
+              </div>
+            </section>
             <section class="card skills-card" aria-label="Kỹ năng của trợ lý">
               <div class="card-title">Skills &amp; MCP</div>
               <div class="card-sub">Bật/tắt năng lực agent được phép dùng</div>
@@ -345,6 +371,11 @@ class DkoraAssistantPanel extends HTMLElement {
       textBridge: root.getElementById("text-bridge"),
       version: root.getElementById("version"),
       reconnect: root.getElementById("reconnect"),
+      announceCard: root.getElementById("announce-card"),
+      announceTarget: root.getElementById("announce-target"),
+      announceText: root.getElementById("announce-text"),
+      announceSend: root.getElementById("announce-send"),
+      announceStatus: root.getElementById("announce-status"),
       skills: root.getElementById("skills"),
       footerVersion: root.getElementById("footer-version"),
     };
@@ -366,6 +397,13 @@ class DkoraAssistantPanel extends HTMLElement {
     });
     this._els.reconnect.addEventListener("click", () => {
       this._pressReconnect();
+    });
+    this._els.announceSend.addEventListener("click", () => this._sendAnnouncement());
+    this._els.announceText.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        this._sendAnnouncement();
+      }
     });
     this._els.skills.addEventListener("change", (event) => {
       const target = event.target;
@@ -429,6 +467,60 @@ class DkoraAssistantPanel extends HTMLElement {
     this._els.send.disabled = this._busy || !hasText;
     this._els.input.disabled = this._busy;
     this._els.input.placeholder = this._busy ? "Dkora Assistant đang xử lý…" : "Nhập câu hỏi hoặc lệnh…";
+  }
+
+  _renderMediaPlayers() {
+    if (!this._els.announceCard || !this._config) return;
+    const players = this._config.media_players || [];
+    if (!players.length) {
+      this._els.announceCard.style.display = "none";
+      return;
+    }
+    this._els.announceCard.style.display = "";
+    const previous = this._els.announceTarget.value;
+    this._els.announceTarget.innerHTML = "";
+    for (const player of players) {
+      const option = document.createElement("option");
+      option.value = player.entity_id;
+      option.textContent = player.name || player.entity_id;
+      this._els.announceTarget.appendChild(option);
+    }
+    if (previous && players.some((player) => player.entity_id === previous)) {
+      this._els.announceTarget.value = previous;
+    }
+  }
+
+  async _sendAnnouncement() {
+    if (!this._hass || this._announcing) return;
+    const message = this._els.announceText.value.trim();
+    const target = this._els.announceTarget.value;
+    if (!message || !target) return;
+
+    this._announcing = true;
+    this._els.announceSend.disabled = true;
+    this._els.announceSend.textContent = "Đang phát…";
+    this._els.announceStatus.textContent = "Agent đang tạo giọng đọc…";
+    try {
+      await this._hass.connection.sendMessagePromise({
+        type: "call_service",
+        domain: "dkora_assistant",
+        service: "announce",
+        service_data: {
+          message,
+          media_player: target,
+          entry_id: this._config.entry_id,
+        },
+      });
+      this._els.announceText.value = "";
+      const selected = this._els.announceTarget.options[this._els.announceTarget.selectedIndex];
+      this._els.announceStatus.textContent = `Đã phát trên ${selected ? selected.textContent : target}`;
+    } catch (error) {
+      this._els.announceStatus.textContent = `Lỗi: ${error && error.message ? error.message : error}`;
+    } finally {
+      this._announcing = false;
+      this._els.announceSend.disabled = false;
+      this._els.announceSend.textContent = "Phát thông báo";
+    }
   }
 
   _renderSkills() {

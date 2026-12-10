@@ -28,6 +28,7 @@ from .const import (
     DEFAULT_OTA_URL,
     DEFAULT_PIPELINE_TIMEOUT,
     DEFAULT_RESPONSE_TIMEOUT,
+    DOMAIN,
     MAX_PIPELINE_TIMEOUT,
     MAX_RESPONSE_TIMEOUT,
     MIN_PIPELINE_TIMEOUT,
@@ -39,6 +40,7 @@ from .mcp_handler import MCPHandler
 from .models import PipelineCache, XiaozhiConfig
 from .panel import async_register_dkora_panel, async_remove_dkora_panel
 from .runtime import XiaozhiCloudConfigEntry, XiaozhiRuntime
+from .services import async_remove_services, async_setup_services
 from .text_bridge import resolve_text_tts_engine
 
 _LOGGER = logging.getLogger(__name__)
@@ -156,6 +158,8 @@ async def async_setup_entry(
     )
     entry.runtime_data = runtime
     mcp_handler.set_runtime(runtime)
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime
+    async_setup_services(hass)
     entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
 
     try:
@@ -190,6 +194,10 @@ async def async_unload_entry(
     runtime: XiaozhiRuntime | None = getattr(entry, "runtime_data", None)
     if runtime is not None:
         await runtime.client.async_disconnect()
+    runtimes = hass.data.get(DOMAIN, {})
+    runtimes.pop(entry.entry_id, None)
+    if not runtimes:
+        async_remove_services(hass)
     async_remove_dkora_panel(hass)
     return None if _NONE_ENTRY_RESULTS else True
 

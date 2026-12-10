@@ -15,6 +15,7 @@
 - **Điều khiển thiết bị HA qua MCP**: agent gọi được service Home Assistant (bật/tắt/toggle thiết bị, độ sáng đèn, xem trạng thái, liệt kê thiết bị/khu vực) ngay trên kênh thiết bị, không cần MCP endpoint riêng trên xiaozhi.me.
 - **Điều khiển theo tên/room**: nói “bật đèn nhà tắm” thay vì đọc entity_id. Integration tự tìm theo tên, alias, khu vực, kể cả không dấu (`den nha tam` khớp `switch.den_nha_tam`), và trả danh sách để hỏi lại nếu mơ hồ.
 - **Tả ảnh từ camera**: agent chụp snapshot từ camera HA (`homeassistant_describe_camera`) và mô tả người/vật/sự việc trong ảnh, kể cả hỏi cụ thể như “phòng khách có ai không?”.
+- **Thông báo qua loa bằng giọng Xiaozhi**: service `dkora_assistant.announce` nhờ agent đọc nguyên văn nội dung rồi phát audio TTS của Xiaozhi trên media_player. Có card “Thông báo loa” ngay trên panel.
 - **Skills bật/tắt được trên dashboard**: Smart Home, Camera, Media (phát nhạc/âm lượng), Climate (nhiệt độ máy lạnh), Automations & Scenes (chạy script, bật/tắt tự động hoá), Timers, Notify, System và Home Status (tổng quan đèn/khóa/cửa/máy lạnh/người trong nhà). Tắt skill nào thì agent không còn thấy tool của skill đó.
 - **Kích hoạt OTA** bằng mã 6 số, giống thiết bị ESP32 thật.
 - **Tự kết nối lại**, tự gia hạn token qua OTA khi cloud từ chối token cũ.
@@ -113,6 +114,26 @@ Panel gồm:
 - Giao diện responsive, tự theo light/dark theme của HA, có focus bàn phím và hỗ trợ reduced motion.
 
 Khi nâng cấp từ bản cũ, dashboard Lovelace tự tạo trước đây sẽ được **sao lưu** ra `config/dkora_dashboard_backup.json` rồi thay bằng panel mới ở cùng đường dẫn sidebar. File `docs/dkora-dashboard.yaml` chỉ còn là mẫu tham khảo.
+
+## Thông báo qua loa
+
+Service `dkora_assistant.announce` cho phép dùng giọng Xiaozhi để thông báo trên các loa HA:
+
+```yaml
+action: dkora_assistant.announce
+data:
+  message: "Cửa đã mở"
+  media_player: media_player.loa_phong_khach
+  # volume: 0.6  # tuỳ chọn, 0..1
+```
+
+Cách hoạt động: cloud không có endpoint TTS độc lập, nên integration nhờ agent đọc lại nguyên văn câu thông báo, lấy audio TTS của Xiaozhi rồi phát trên loa đã chọn. Giữ switch **Chat text** bật để có engine TTS phụ (Google Translate/Piper) đọc prompt.
+
+Lưu ý:
+
+- Agent có thể thêm một câu mở đầu hoặc thay đổi nhẹ từ ngữ; đây không phải TTS native.
+- Có thêm độ trễ vài giây (TTS prompt → STT → LLM → TTS). Nếu cần đúng nguyên văn và nhanh, dùng Google Translate/Piper trực tiếp cho automation đó.
+- Nếu tên loa không hợp lệ hoặc chưa có TTS engine phụ, service báo lỗi rõ trong log.
 
 ## Tuỳ chọn
 
