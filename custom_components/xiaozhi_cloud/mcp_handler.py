@@ -240,12 +240,46 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 
+TOOL_SKILLS: dict[str, str] = {
+    "homeassistant_call_service": "home",
+    "homeassistant_turn_on": "home",
+    "homeassistant_turn_off": "home",
+    "homeassistant_toggle": "home",
+    "homeassistant_get_states": "home",
+    "homeassistant_list_entities": "home",
+    "homeassistant_get_areas": "home",
+    "homeassistant_list_cameras": "camera",
+    "homeassistant_describe_camera": "camera",
+}
+"""Tool name -> skill pack that enables it."""
+
+
 class MCPHandler:
     """Handles MCP JSON-RPC payloads received from the Xiaozhi cloud."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(self, hass: HomeAssistant, runtime: Any = None) -> None:
         """Initialize the handler."""
         self._hass = hass
+        self._runtime = runtime
+
+    def set_runtime(self, runtime: Any) -> None:
+        """Attach the integration runtime (skill flags live there)."""
+        self._runtime = runtime
+
+    def _skill_enabled(self, skill: str) -> bool:
+        """Return whether a skill pack is enabled (default True)."""
+        if self._runtime is None:
+            return True
+        attribute = f"skill_{skill}_enabled"
+        return bool(getattr(self._runtime, attribute, True))
+
+    def _enabled_tools(self) -> list[dict[str, Any]]:
+        """Return only tools whose skill pack is enabled."""
+        return [
+            tool
+            for tool in TOOLS
+            if self._skill_enabled(TOOL_SKILLS.get(tool["name"], "home"))
+        ]
 
     async def handle_request(self, payload: dict[str, Any]) -> dict[str, Any] | None:
         """Handle one JSON-RPC payload. Returns a response dict or None.
@@ -273,7 +307,7 @@ class MCPHandler:
             elif method == "ping":
                 result = {}
             elif method == "tools/list":
-                result = {"tools": TOOLS}
+                result = {"tools": self._enabled_tools()}
             elif method == "resources/list":
                 result = {"resources": []}
             elif method == "prompts/list":
@@ -307,6 +341,14 @@ class MCPHandler:
         arguments = params.get("arguments") or {}
         if not isinstance(arguments, dict):
             arguments = {}
+
+        skill = TOOL_SKILLS.get(name) if isinstance(name, str) else None
+        if skill is not None and not self._skill_enabled(skill):
+            _LOGGER.info("MCP tool %s refused: skill %s is disabled", name, skill)
+            return self._tool_error(
+                f"Skill '{skill}' is disabled in Home Assistant. "
+                "Ask the user to enable it in the Dkora Assistant dashboard."
+            )
 
         try:
             if name == "homeassistant_call_service":

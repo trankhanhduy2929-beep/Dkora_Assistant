@@ -136,7 +136,8 @@ async def async_setup_entry(
         on_connection_change=_connection_changed,
         on_credentials_update=_credentials_updated,
     )
-    client.set_mcp_handler(MCPHandler(hass))
+    mcp_handler = MCPHandler(hass)
+    client.set_mcp_handler(mcp_handler)
 
     try:
         await client.async_connect()
@@ -160,6 +161,7 @@ async def async_setup_entry(
         options_snapshot=dict(entry.options),
     )
     entry.runtime_data = runtime
+    mcp_handler.set_runtime(runtime)
     entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
 
     try:

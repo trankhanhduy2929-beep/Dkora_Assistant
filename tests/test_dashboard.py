@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from custom_components.xiaozhi_cloud.dashboard import build_dashboard_config
+from custom_components.xiaozhi_cloud.dashboard import (
+    _dashboard_needs_layout_update,
+    build_dashboard_config,
+)
 
 
 def _entity_ids() -> dict[str, str]:
@@ -11,41 +14,59 @@ def _entity_ids() -> dict[str, str]:
         "stt": "stt.dkora_assistant_speech_to_text",
         "tts": "tts.dkora_assistant_text_to_speech",
         "switch": "switch.dkora_assistant_text_bridge",
+        "skill_home": "switch.dkora_assistant_skill_smart_home",
+        "skill_camera": "switch.dkora_assistant_skill_camera",
         "button": "button.dkora_assistant_reconnect",
         "sensor": "sensor.dkora_assistant_connection",
     }
 
 
 def test_dashboard_config_structure() -> None:
-    """The dashboard has chat, status, quick commands, and guidance cards."""
-    config = build_dashboard_config(
-        _entity_ids(), camera_entity_id="camera.phong_khach"
-    )
+    """Focused layout: chat hero, control entities, Skills & MCP toggles."""
+    config = build_dashboard_config(_entity_ids())
     view = config["views"][0]
     card_types = [card["type"] for card in view["cards"]]
 
+    assert card_types[0] == "heading"
     assert "voice-chat-card" in card_types
-    assert "entities" in card_types
-    assert "grid" in card_types
-    assert "picture-glance" in card_types
+    # The old quick-command grid and camera card are gone by design.
+    assert "grid" not in card_types
+    assert "picture-glance" not in card_types
 
-    entities_card = next(c for c in view["cards"] if c["type"] == "entities")
-    entity_ids = {entry["entity"] for entry in entities_card["entities"]}
-    assert "switch.dkora_assistant_text_bridge" in entity_ids
-    assert "sensor.dkora_assistant_connection" in entity_ids
-
-    grid = next(c for c in view["cards"] if c["type"] == "grid")
-    actions = [card["tap_action"] for card in grid["cards"]]
-    services = {
-        (a.get("service"), a.get("data", {}).get("agent_id"))
-        for a in actions
-        if a["action"] == "call-service" and "data" in a
+    entities_cards = [c for c in view["cards"] if c["type"] == "entities"]
+    assert len(entities_cards) == 2
+    all_entities = {
+        entry["entity"] for card in entities_cards for entry in card["entities"]
     }
-    assert ("conversation.process", "conversation.dkora_assistant") in services
+    assert "switch.dkora_assistant_skill_smart_home" in all_entities
+    assert "switch.dkora_assistant_skill_camera" in all_entities
+    assert "switch.dkora_assistant_text_bridge" in all_entities
+    assert "button.dkora_assistant_reconnect" in all_entities
+    assert "sensor.dkora_assistant_connection" in all_entities
 
 
-def test_dashboard_without_camera_omits_picture() -> None:
-    """No camera entity means no picture-glance card."""
-    config = build_dashboard_config(_entity_ids())
+def test_dashboard_ignores_camera_argument() -> None:
+    """Passing a camera entity no longer adds a picture card."""
+    config = build_dashboard_config(
+        _entity_ids(), camera_entity_id="camera.phong_khach"
+    )
     card_types = [card["type"] for card in config["views"][0]["cards"]]
     assert "picture-glance" not in card_types
+
+
+def test_old_layout_is_detected_for_migration() -> None:
+    """Configs with grid/picture cards are flagged for layout update."""
+    old_config = {
+        "views": [
+            {
+                "cards": [
+                    {"type": "grid", "cards": [{"type": "button"}]},
+                    {"type": "picture-glance", "entities": ["camera.x"]},
+                ]
+            }
+        ]
+    }
+    assert _dashboard_needs_layout_update(old_config) is True
+
+    new_config = build_dashboard_config(_entity_ids())
+    assert _dashboard_needs_layout_update(new_config) is False

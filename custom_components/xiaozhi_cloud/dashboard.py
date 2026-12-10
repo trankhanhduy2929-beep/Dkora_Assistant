@@ -24,31 +24,18 @@ def build_dashboard_config(
     entity_ids: dict[str, str],
     camera_entity_id: str | None = None,
 ) -> dict[str, Any]:
-    """Build the storage-mode Lovelace config for the dashboard."""
-    conversation_id = entity_ids.get("conversation", "conversation.dkora_assistant")
+    """Build the focused storage-mode Lovelace config.
 
-    def quick_button(name: str, icon: str, text: str) -> dict[str, Any]:
-        return {
-            "type": "button",
-            "name": name,
-            "icon": icon,
-            "tap_action": {
-                "action": "call-service",
-                "service": "conversation.process",
-                "data": {
-                    "agent_id": conversation_id,
-                    "text": text,
-                    "language": "vi",
-                },
-            },
-        }
-
+    Layout: chat hero, connection/control entities, then Skills & MCP
+    toggles. Quick-command buttons and camera cards are intentionally not
+    included; camera capability lives behind the Camera skill switch.
+    """
     cards: list[dict[str, Any]] = [
         {"type": "heading", "heading": NAME, "icon": DASHBOARD_ICON},
         {"type": "voice-chat-card"},
         {
             "type": "entities",
-            "title": "Trạng thái kết nối",
+            "title": "Kết nối & điều khiển",
             "entities": [
                 {
                     "entity": entity_ids.get(
@@ -68,7 +55,12 @@ def build_dashboard_config(
                     ),
                     "name": "Kết nối lại",
                 },
-                {"entity": conversation_id, "name": "Trợ lý hội thoại"},
+                {
+                    "entity": entity_ids.get(
+                        "conversation", "conversation.dkora_assistant"
+                    ),
+                    "name": "Trợ lý hội thoại",
+                },
                 {
                     "entity": entity_ids.get(
                         "stt", "stt.dkora_assistant_speech_to_text"
@@ -84,74 +76,66 @@ def build_dashboard_config(
             ],
         },
         {
-            "type": "grid",
-            "title": "Lệnh nhanh",
-            "columns": 2,
-            "cards": [
-                quick_button(
-                    "Xin chào", "mdi:hand-wave-outline", "Xin chào, bạn là ai?"
-                ),
-                quick_button(
-                    "Đèn nào đang bật?",
-                    "mdi:lightbulb-question-outline",
-                    "Những đèn nào đang bật?",
-                ),
-                quick_button(
-                    "Bật đèn phòng khách",
-                    "mdi:lightbulb-on-outline",
-                    "Bật đèn phòng khách",
-                ),
-                quick_button(
-                    "Tắt đèn phòng khách",
-                    "mdi:lightbulb-off-outline",
-                    "Tắt đèn phòng khách",
-                ),
-                quick_button(
-                    "Mô tả camera phòng khách",
-                    "mdi:cctv",
-                    "Camera phòng khách có gì? Hãy mô tả hình ảnh cho tôi.",
-                ),
+            "type": "entities",
+            "title": "Skills & MCP",
+            "entities": [
                 {
-                    "type": "button",
-                    "name": "Kết nối lại Xiaozhi",
-                    "icon": "mdi:restart",
-                    "tap_action": {
-                        "action": "call-service",
-                        "service": "button.press",
-                        "target": {
-                            "entity_id": entity_ids.get(
-                                "button", "button.dkora_assistant_reconnect"
-                            )
-                        },
-                    },
+                    "entity": entity_ids.get(
+                        "skill_home", "switch.dkora_assistant_skill_smart_home"
+                    ),
+                    "name": "Smart Home (bật/tắt, xem trạng thái thiết bị)",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "skill_camera", "switch.dkora_assistant_skill_camera"
+                    ),
+                    "name": "Camera (xem & mô tả ảnh)",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "sensor", "sensor.dkora_assistant_connection"
+                    ),
+                    "name": "MCP đang hoạt động",
                 },
             ],
         },
-    ]
-
-    if camera_entity_id:
-        cards.append(
-            {
-                "type": "picture-glance",
-                "title": "Camera",
-                "entities": [camera_entity_id],
-                "camera_image": camera_entity_id,
-            }
-        )
-
-    cards.append(
         {
             "type": "markdown",
             "content": (
-                "**Cách dùng**\n"
-                "- Gõ chữ: Assist sẽ đọc câu bằng Google TTS rồi gửi như giọng nói.\n"
-                "- Nói trực tiếp: bấm micro trong ô chat hoặc dùng Voice PE/satellite.\n"
-                "- Sửa các nút lệnh và thẻ camera cho đúng nhà anh trong Edit dashboard."
+                "**Skills & MCP**\n"
+                "- **Smart Home**: agent gọi được service HA, bật/tắt/toggle thiết bị, xem trạng thái, liệt kê thiết bị và khu vực.\n"
+                "- **Camera**: agent chụp snapshot camera HA và mô tả ảnh khi được hỏi.\n"
+                "Tắt một skill thì agent không còn thấy các tool thuộc skill đó. \n"
+                "**Chat text**: gõ chữ trong ô chat ở trên; integration sẽ đọc bằng Google TTS rồi gửi như giọng nói."
             ),
-        }
-    )
-
+        },
+    ]
     return {"views": [{"title": NAME, "cards": cards}]}
+
+
+def _dashboard_needs_layout_update(config: dict[str, Any]) -> bool:
+    """Return True when a stored config still uses the old layout.
+
+    The previous auto-generated layout contained a quick-command grid and a
+    camera picture-glance card. Those markers mean it is safe to replace the
+    config with the focused layout; hand-built dashboards without them are
+    left untouched.
+    """
+    card_types: set[str] = set()
+
+    def visit(node: Any) -> None:
+        if isinstance(node, dict):
+            node_type = node.get("type")
+            if isinstance(node_type, str):
+                card_types.add(node_type)
+            for value in node.values():
+                visit(value)
+        elif isinstance(node, list):
+            for value in node:
+                visit(value)
+
+    visit(config)
+    return bool(card_types & {"grid", "picture-glance"})
 
 
 def _resolve_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
@@ -161,6 +145,8 @@ def _resolve_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
         "stt": "stt.dkora_assistant_speech_to_text",
         "tts": "tts.dkora_assistant_text_to_speech",
         "switch": "switch.dkora_assistant_text_bridge",
+        "skill_home": "switch.dkora_assistant_skill_smart_home",
+        "skill_camera": "switch.dkora_assistant_skill_camera",
         "button": "button.dkora_assistant_reconnect",
         "sensor": "sensor.dkora_assistant_connection",
     }
@@ -169,6 +155,8 @@ def _resolve_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
         "stt": "stt",
         "tts": "tts",
         "switch": "text_bridge",
+        "skill_home": "skill_home",
+        "skill_camera": "skill_camera",
         "button": "reconnect",
         "sensor": "connection_sensor",
     }
@@ -183,6 +171,8 @@ def _resolve_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
             ("stt", "stt"),
             ("tts", "tts"),
             ("switch", "switch"),
+            ("skill_home", "switch"),
+            ("skill_camera", "switch"),
             ("button", "button"),
             ("sensor", "sensor"),
         ):
@@ -221,7 +211,19 @@ async def async_ensure_dashboard(hass: HomeAssistant, entry_id: str) -> bool:
     if lovelace_data is None:
         return False
 
-    if DASHBOARD_URL_PATH in lovelace_data.dashboards:
+    # Dashboard already registered by Lovelace (previous boot): only rewrite
+    # its config when it still carries the old quick-buttons/camera layout.
+    existing_store = lovelace_data.dashboards.get(DASHBOARD_URL_PATH)
+    if existing_store is not None:
+        try:
+            existing_config = await existing_store.async_load(False)
+        except Exception:
+            existing_config = None
+        if existing_config is None or _dashboard_needs_layout_update(existing_config):
+            await existing_store.async_save(
+                build_dashboard_config(_resolve_entity_ids(hass, entry_id))
+            )
+            _LOGGER.info("Updated %s dashboard layout at /%s", NAME, DASHBOARD_URL_PATH)
         return True
 
     try:
@@ -265,9 +267,12 @@ async def async_ensure_dashboard(hass: HomeAssistant, entry_id: str) -> bool:
             await store.async_save(config)
         else:
             try:
-                await store.async_load(False)
+                existing_config = await store.async_load(False)
             except Exception:
                 await store.async_save(config)
+            else:
+                if _dashboard_needs_layout_update(existing_config):
+                    await store.async_save(config)
 
         frontend.async_register_built_in_panel(
             hass,

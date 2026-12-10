@@ -39,6 +39,9 @@ async def async_get_config_entry_diagnostics(
         "ffmpeg_path": runtime.config.ffmpeg_path,
         "ffmpeg_available": runtime.ffmpeg_available,
         "text_tts_engine": runtime.text_tts_engine,
+        "text_bridge_enabled": runtime.text_bridge_enabled,
+        "skill_home_enabled": runtime.skill_home_enabled,
+        "skill_camera_enabled": runtime.skill_camera_enabled,
         "pipelines_pending": runtime.cache.pending_count,
         "pipelines_completed": runtime.cache.completed_count,
     }

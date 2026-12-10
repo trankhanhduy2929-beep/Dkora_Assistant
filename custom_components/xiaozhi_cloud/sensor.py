@@ -56,5 +56,7 @@ class XiaozhiConnectionSensor(XiaozhiBaseEntity, SensorEntity):
             "last_error": client.last_error,
             "text_tts_engine": self.runtime.text_tts_engine,
             "text_bridge_enabled": self.runtime.text_bridge_enabled,
+            "skill_home_enabled": self.runtime.skill_home_enabled,
+            "skill_camera_enabled": self.runtime.skill_camera_enabled,
             "version": VERSION,
         }

@@ -101,9 +101,14 @@ Chọn engine tại **Settings → Devices & services → Dkora Assistant → Co
 
 ## Dashboard
 
-Cài xong integration sẽ **tự tạo dashboard “Dkora Assistant”** trong sidebar (đường dẫn `/dkora-assistant`) ở lần khởi động kế tiếp, gồm ô chat, nút lệnh nhanh, trạng thái kết nối, switch cầu nối text, nút kết nối lại và thẻ camera đầu tiên tìm thấy. Dashboard chỉ được tạo một lần: anh sửa thoải mái, các lần nâng cấp sau không ghi đè, và nếu anh xoá dashboard thì nó sẽ được tạo lại ở lần restart kế tiếp.
+Cài xong integration sẽ **tự tạo dashboard “Dkora Assistant”** trong sidebar (đường dẫn `/dkora-assistant`) ở lần khởi động kế tiếp. Layout tập trung vào điều khiển: ô chat Assist, trạng thái kết nối, switch cầu nối text, nút kết nối lại, và mục **Skills & MCP** để bật/tắt nhanh năng lực của agent:
 
-File `docs/dkora-dashboard.yaml` vẫn là mẫu để import tay hoặc làm base tuỳ biến sâu.
+- **Skill Smart Home**: agent gọi service HA, bật/tắt/toggle thiết bị, xem trạng thái, liệt kê thiết bị/khu vực.
+- **Skill Camera**: agent chụp snapshot camera HA và mô tả ảnh khi được hỏi. Tắt skill này thì agent không còn thấy tool camera.
+
+Dashboard tự tạo chỉ tạo một lần và không ghi đè phần anh đã sửa — trừ trường hợp layout cũ (bản 0.1.11 trở về trước, có nút lệnh nhanh/thẻ camera) sẽ được tự cập nhật sang layout tập trung mới khi restart. Nếu anh xoá dashboard thì nó sẽ được tạo lại ở lần restart kế tiếp.
+
+File `docs/dkora-dashboard.yaml` là mẫu cấu hình để tuỳ biến sâu hoặc import tay.
 
 ## Tuỳ chọn
 

@@ -1,17 +1,7 @@
-# Dkora Assistant dashboard mau cho Home Assistant.
+# Dkora Assistant dashboard mau (ban tu dong tao khi cai integration).
 #
-# Cach dung:
-# 1. Settings -> Dashboards -> Add dashboard (hoac sua dashboard hien co).
-# 2. Them view -> menu ⋮ -> Edit dashboard -> ⋮ -> Raw configuration editor.
-# 3. Dan toan bo file nay vao, thay cac entity placeholder (camera.*, light.*)
-#    bang entity that cua nha anh, roi luu.
-#
-# Entity cua integration (ban cai moi): conversation.dkora_assistant,
-# stt.dkora_assistant_speech_to_text, tts.dkora_assistant_text_to_speech,
-# switch.dkora_assistant_text_bridge, button.dkora_assistant_reconnect,
-# sensor.dkora_assistant_connection.
-# Ban cai cu co the giu entity_id xiaozhi_cloud cu; doi lai cac dong ben duoi
-# cho dung voi Settings -> Devices & services -> Dkora Assistant.
+# Ban nay chi la mau de tu bien / import tay. Ban cai binh thuong se tu
+# tao dashboard giong cau truc nay trong sidebar, nen khong can dan thu cong.
 
 title: Dkora Assistant
 path: dkora-assistant
@@ -24,101 +14,39 @@ views:
         heading: Dkora Assistant
         icon: mdi:robot-happy-outline
 
-      # Chat text/voice cua Assist (dung pipeline mac dinh).
-      # Neu muon dung pipeline rieng, tim pipeline_id trong
-      # Settings -> Voice assistants va them: pipeline_id: <id-cua-anh>
       - type: voice-chat-card
 
       - type: entities
-        title: Trang thai ket noi
+        title: Kết nối & điều khiển
         entities:
           - entity: sensor.dkora_assistant_connection
-            name: Ket noi Xiaozhi Cloud
+            name: Kết nối Xiaozhi Cloud
           - entity: switch.dkora_assistant_text_bridge
-            name: Cau noi chat text (Google TTS)
+            name: Cầu nối chat text (Google TTS)
           - entity: button.dkora_assistant_reconnect
-            name: Ket noi lai
+            name: Kết nối lại
           - entity: conversation.dkora_assistant
-            name: Tro ly hoi thoai
+            name: Trợ lý hội thoại
           - entity: stt.dkora_assistant_speech_to_text
-            name: Nhan dang giong noi
+            name: Nhận dạng giọng nói
           - entity: tts.dkora_assistant_text_to_speech
-            name: Phat tieng noi
+            name: Phát tiếng nói
 
-      - type: grid
-        title: Lenh nhanh (goi conversation.process)
-        columns: 2
-        cards:
-          - type: button
-            name: Xin chào
-            icon: mdi:hand-wave-outline
-            tap_action:
-              action: call-service
-              service: conversation.process
-              data:
-                agent_id: conversation.dkora_assistant
-                text: Xin chào, bạn là ai?
-                language: vi
-          - type: button
-            name: Đèn nào đang bật?
-            icon: mdi:lightbulb-question-outline
-            tap_action:
-              action: call-service
-              service: conversation.process
-              data:
-                agent_id: conversation.dkora_assistant
-                text: Những đèn nào đang bật?
-                language: vi
-          - type: button
-            name: Bật đèn phòng khách
-            icon: mdi:lightbulb-on-outline
-            tap_action:
-              action: call-service
-              service: conversation.process
-              data:
-                agent_id: conversation.dkora_assistant
-                text: Bật đèn phòng khách
-                language: vi
-          - type: button
-            name: Tắt đèn phòng khách
-            icon: mdi:lightbulb-off-outline
-            tap_action:
-              action: call-service
-              service: conversation.process
-              data:
-                agent_id: conversation.dkora_assistant
-                text: Tắt đèn phòng khách
-                language: vi
-          - type: button
-            name: Mô tả camera phòng khách
-            icon: mdi:cctv
-            tap_action:
-              action: call-service
-              service: conversation.process
-              data:
-                agent_id: conversation.dkora_assistant
-                text: Camera phòng khách có gì? Hãy mô tả hình ảnh cho tôi.
-                language: vi
-          - type: button
-            name: Kết nối lại Xiaozhi
-            icon: mdi:restart
-            tap_action:
-              action: call-service
-              service: button.press
-              target:
-                entity_id: button.dkora_assistant_reconnect
-
-      # Thay camera.phong_khach bang entity camera that cua anh.
-      - type: picture-glance
-        title: Camera
+      - type: entities
+        title: Skills & MCP
         entities:
-          - camera.phong_khach
-        camera_image: camera.phong_khach
+          - entity: switch.dkora_assistant_skill_smart_home
+            name: Smart Home (bật/tắt, xem trạng thái thiết bị)
+          - entity: switch.dkora_assistant_skill_camera
+            name: Camera (xem & mô tả ảnh)
+          - entity: sensor.dkora_assistant_connection
+            name: MCP đang hoạt động
 
       - type: markdown
         content: |
-          **Cách dùng**
-          - Gõ chữ: Assist sẽ đọc câu bằng Google TTS rồi gửi như giọng nói.
-          - Nói trực tiếp: bấm micro trong ô chat hoặc dùng Voice PE/satellite.
-          - Sửa entity camera và nội dung nút lệnh cho đúng nhà anh.
-          - Tắt switch “Cau noi chat text” nếu chỉ muốn dùng micro.
+          **Skills & MCP**
+          - **Smart Home**: agent gọi được service HA, bật/tắt/toggle thiết bị, xem trạng thái, liệt kê thiết bị và khu vực.
+          - **Camera**: agent chụp snapshot camera HA và mô tả ảnh khi được hỏi.
+
+          Tắt một skill thì agent không còn thấy các tool thuộc skill đó.
+          **Chat text**: gõ chữ trong ô chat ở trên; integration sẽ đọc bằng Google TTS rồi gửi như giọng nói.

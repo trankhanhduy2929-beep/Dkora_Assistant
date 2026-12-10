@@ -162,6 +162,36 @@ async def test_unknown_tool_is_error_result() -> None:
     assert "Unknown tool" in response["result"]["content"][0]["text"]  # type: ignore[index]
 
 
+async def test_disabled_skill_hides_tools_and_refuses_calls() -> None:
+    """Disabling a skill removes its tools and refuses executions."""
+    runtime = SimpleNamespace(skill_home_enabled=False, skill_camera_enabled=True)
+    hass = _make_hass({"light.kitchen": _fake_state("light.kitchen", "off")})
+    handler = MCPHandler(hass, runtime)  # type: ignore[arg-type]
+
+    listed = await handler.handle_request(
+        {"jsonrpc": "2.0", "id": 20, "method": "tools/list"}
+    )
+    names = {tool["name"] for tool in listed["result"]["tools"]}  # type: ignore[index]
+    assert "homeassistant_call_service" not in names
+    assert "homeassistant_turn_on" not in names
+    assert "homeassistant_describe_camera" in names
+
+    called = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 21,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_turn_on",
+                "arguments": {"entity_id": "light.kitchen"},
+            },
+        }
+    )
+    assert called["result"]["isError"] is True  # type: ignore[index]
+    assert "disabled" in called["result"]["content"][0]["text"]  # type: ignore[index]
+    assert hass.services.calls == []  # type: ignore[attr-defined]
+
+
 async def test_turn_tools_call_domain_service() -> None:
     """turn_on/off/toggle resolve the entity domain and call its service."""
     hass = _make_hass({"light.kitchen": _fake_state("light.kitchen", "off")})

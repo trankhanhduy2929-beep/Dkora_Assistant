@@ -23,6 +23,8 @@ class XiaozhiRuntime:
     text_tts_engine: str | None
     options_snapshot: dict[str, Any]
     text_bridge_enabled: bool = True
+    skill_home_enabled: bool = True
+    skill_camera_enabled: bool = True
 
 
 type XiaozhiCloudConfigEntry = ConfigEntry[XiaozhiRuntime]
