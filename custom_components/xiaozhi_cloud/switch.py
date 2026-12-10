@@ -27,6 +27,13 @@ async def async_setup_entry(
             XiaozhiTextBridgeSwitch(runtime),
             XiaozhiSkillSwitch(runtime, skill="home"),
             XiaozhiSkillSwitch(runtime, skill="camera"),
+            XiaozhiSkillSwitch(runtime, skill="media"),
+            XiaozhiSkillSwitch(runtime, skill="climate"),
+            XiaozhiSkillSwitch(runtime, skill="automations"),
+            XiaozhiSkillSwitch(runtime, skill="timers"),
+            XiaozhiSkillSwitch(runtime, skill="notify"),
+            XiaozhiSkillSwitch(runtime, skill="system"),
+            XiaozhiSkillSwitch(runtime, skill="status"),
         ]
     )
 
@@ -76,6 +83,17 @@ _SKILL_METADATA: dict[str, tuple[str, str, str]] = {
     # skill key -> (entity name, icon, runtime attribute)
     "home": ("Skill Smart Home", "mdi:home-automation", "skill_home_enabled"),
     "camera": ("Skill Camera", "mdi:cctv", "skill_camera_enabled"),
+    "media": ("Skill Media", "mdi:speaker", "skill_media_enabled"),
+    "climate": ("Skill Climate", "mdi:thermostat", "skill_climate_enabled"),
+    "automations": (
+        "Skill Automations",
+        "mdi:script-text",
+        "skill_automations_enabled",
+    ),
+    "timers": ("Skill Timers", "mdi:timer-outline", "skill_timers_enabled"),
+    "notify": ("Skill Notify", "mdi:bell-outline", "skill_notify_enabled"),
+    "system": ("Skill System", "mdi:cog-outline", "skill_system_enabled"),
+    "status": ("Skill Home Status", "mdi:home-account", "skill_status_enabled"),
 }
 
 

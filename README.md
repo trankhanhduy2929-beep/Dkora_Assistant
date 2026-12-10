@@ -12,8 +12,9 @@
 - **STT + LLM + TTS của Xiaozhi** dùng làm conversation agent trong Assist.
 - **Voice pipeline ba tầng**: nói → Xiaozhi nhận dạng → LLM trả lời → Xiaozhi đọc → loa phát.
 - **Chat văn bản** trong Assist cũng dùng Xiaozhi LLM.
-- **Điều khiển thiết bị HA qua MCP**: agent gọi được service Home Assistant (bật/tắt đèn, xem trạng thái, liệt kê thiết bị/khu vực) ngay trên kênh thiết bị, không cần MCP endpoint riêng trên xiaozhi.me.
+- **Điều khiển thiết bị HA qua MCP**: agent gọi được service Home Assistant (bật/tắt/toggle thiết bị, độ sáng đèn, xem trạng thái, liệt kê thiết bị/khu vực) ngay trên kênh thiết bị, không cần MCP endpoint riêng trên xiaozhi.me.
 - **Tả ảnh từ camera**: agent chụp snapshot từ camera HA (`homeassistant_describe_camera`) và mô tả người/vật/sự việc trong ảnh, kể cả hỏi cụ thể như “phòng khách có ai không?”.
+- **Skills bật/tắt được trên dashboard**: Smart Home, Camera, Media (phát nhạc/âm lượng), Climate (nhiệt độ máy lạnh), Automations & Scenes (chạy script, bật/tắt tự động hoá), Timers, Notify, System và Home Status (tổng quan đèn/khóa/cửa/máy lạnh/người trong nhà). Tắt skill nào thì agent không còn thấy tool của skill đó.
 - **Kích hoạt OTA** bằng mã 6 số, giống thiết bị ESP32 thật.
 - **Tự kết nối lại**, tự gia hạn token qua OTA khi cloud từ chối token cũ.
 - **Cache theo pipeline**: một request Xiaozhi phục vụ cả ba tầng STT/Conversation/TTS, không gọi cloud hai lần.
@@ -127,7 +128,7 @@ File `docs/dkora-dashboard.yaml` là mẫu cấu hình để tuỳ biến sâu h
 - **TTS không tổng hợp văn bản tuỳ ý.** Protocol cloud không có endpoint "đọc câu này"; audio TTS luôn gắn với một request STT+LLM. Vì vậy notification, automation `tts.speak` hay local intent không có audio Xiaozhi sẽ nhận một đoạn **im lặng ngắn** để pipeline không lỗi. Muốn đọc thông báo, dùng một TTS engine khác cho automation đó.
 - **Chat văn bản cần một TTS engine phụ** để đọc câu gõ tay. Google Translate miễn phí hoạt động tốt; Piper cũng được. Cách này thêm một chặng TTS + ASR nên chậm hơn nói trực tiếp vài giây.
 - **Một request hoạt động tại một thời điểm** trên mỗi entry. Câu nói mới sẽ abort câu trước (barge-in). Nếu có nhiều thiết bị Xiaozhi, thêm nhiều entry. Mỗi entry là một thiết bị ảo riêng.
-- **Agent có quyền gọi service HA qua MCP.** Integration cấp cho agent các tool `homeassistant_call_service`, `homeassistant_get_states`, `homeassistant_list_entities`, `homeassistant_get_areas`, `homeassistant_list_cameras`, `homeassistant_describe_camera`. Chỉ dùng agent này với tài khoản/thiết bị tin cậy. Một số service nguy hiểm bị chặn cứng (`homeassistant.restart/stop`, mọi service domain `hassio`), mọi lần gọi tool đều được ghi log. Việc tả ảnh cần model của agent hiểu được ảnh đính kèm trong tool result; nếu model chỉ xử lý văn bản, agent sẽ nói không xem được ảnh.
+- **Agent có quyền gọi service HA qua MCP theo từng skill.** Mặc định bật Smart Home và Camera; các skill Media/Climate/Automations/Timers/Notify/System/Home Status cũng bật sẵn để agent dùng ngay — tắt bớt trên dashboard nếu không muốn cấp quyền đó. Một số service nguy hiểm bị chặn cứng (`homeassistant.restart/stop`, mọi service domain `hassio`), mọi lần gọi tool đều được ghi log. Việc tả ảnh cần model của agent hiểu được ảnh đính kèm trong tool result; nếu model chỉ xử lý văn bản, agent sẽ nói không xem được ảnh.
 - **Phụ thuộc cloud**: mất mạng hoặc cloud đổi protocol thì pipeline thoại không chạy. Chat văn bản cũng cần cloud.
 - **Quyền riêng tư**: audio micro và nội dung hội thoại được gửi đến Xiaozhi Cloud. Đừng dùng nếu bạn không chấp nhận điều đó.
 

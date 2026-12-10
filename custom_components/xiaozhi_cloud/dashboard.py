@@ -93,6 +93,49 @@ def build_dashboard_config(
                 },
                 {
                     "entity": entity_ids.get(
+                        "skill_media", "switch.dkora_assistant_skill_media"
+                    ),
+                    "name": "Media (phát/dừng loa, âm lượng)",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "skill_climate", "switch.dkora_assistant_skill_climate"
+                    ),
+                    "name": "Climate (nhiệt độ, chế độ máy lạnh)",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "skill_automations",
+                        "switch.dkora_assistant_skill_automations",
+                    ),
+                    "name": "Automations & Scenes",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "skill_timers", "switch.dkora_assistant_skill_timers"
+                    ),
+                    "name": "Timers (hẹn giờ)",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "skill_notify", "switch.dkora_assistant_skill_notify"
+                    ),
+                    "name": "Notify (thông báo)",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "skill_system", "switch.dkora_assistant_skill_system"
+                    ),
+                    "name": "System (thông tin hệ thống)",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "skill_status", "switch.dkora_assistant_skill_home_status"
+                    ),
+                    "name": "Home Status (tổng quan ngôi nhà)",
+                },
+                {
+                    "entity": entity_ids.get(
                         "sensor", "sensor.dkora_assistant_connection"
                     ),
                     "name": "MCP đang hoạt động",
@@ -105,6 +148,7 @@ def build_dashboard_config(
                 "**Skills & MCP**\n"
                 "- **Smart Home**: agent gọi được service HA, bật/tắt/toggle thiết bị, xem trạng thái, liệt kê thiết bị và khu vực.\n"
                 "- **Camera**: agent chụp snapshot camera HA và mô tả ảnh khi được hỏi.\n"
+                "- **Media / Climate / Automations / Timers / Notify / System / Home Status**: phát nhạc, chỉnh máy lạnh, chạy scene/script, hẹn giờ, gửi thông báo, xem thông tin hệ thống và tổng quan ngôi nhà.\n"
                 "Tắt một skill thì agent không còn thấy các tool thuộc skill đó. \n"
                 "**Chat text**: gõ chữ trong ô chat ở trên; integration sẽ đọc bằng Google TTS rồi gửi như giọng nói."
             ),
@@ -147,6 +191,13 @@ def _resolve_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
         "switch": "switch.dkora_assistant_text_bridge",
         "skill_home": "switch.dkora_assistant_skill_smart_home",
         "skill_camera": "switch.dkora_assistant_skill_camera",
+        "skill_media": "switch.dkora_assistant_skill_media",
+        "skill_climate": "switch.dkora_assistant_skill_climate",
+        "skill_automations": "switch.dkora_assistant_skill_automations",
+        "skill_timers": "switch.dkora_assistant_skill_timers",
+        "skill_notify": "switch.dkora_assistant_skill_notify",
+        "skill_system": "switch.dkora_assistant_skill_system",
+        "skill_status": "switch.dkora_assistant_skill_home_status",
         "button": "button.dkora_assistant_reconnect",
         "sensor": "sensor.dkora_assistant_connection",
     }
@@ -157,6 +208,13 @@ def _resolve_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
         "switch": "text_bridge",
         "skill_home": "skill_home",
         "skill_camera": "skill_camera",
+        "skill_media": "skill_media",
+        "skill_climate": "skill_climate",
+        "skill_automations": "skill_automations",
+        "skill_timers": "skill_timers",
+        "skill_notify": "skill_notify",
+        "skill_system": "skill_system",
+        "skill_status": "skill_status",
         "button": "reconnect",
         "sensor": "connection_sensor",
     }
@@ -173,6 +231,13 @@ def _resolve_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
             ("switch", "switch"),
             ("skill_home", "switch"),
             ("skill_camera", "switch"),
+            ("skill_media", "switch"),
+            ("skill_climate", "switch"),
+            ("skill_automations", "switch"),
+            ("skill_timers", "switch"),
+            ("skill_notify", "switch"),
+            ("skill_system", "switch"),
+            ("skill_status", "switch"),
             ("button", "button"),
             ("sensor", "sensor"),
         ):

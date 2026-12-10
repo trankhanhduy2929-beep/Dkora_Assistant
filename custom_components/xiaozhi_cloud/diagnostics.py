@@ -42,6 +42,13 @@ async def async_get_config_entry_diagnostics(
         "text_bridge_enabled": runtime.text_bridge_enabled,
         "skill_home_enabled": runtime.skill_home_enabled,
         "skill_camera_enabled": runtime.skill_camera_enabled,
+        "skill_media_enabled": runtime.skill_media_enabled,
+        "skill_climate_enabled": runtime.skill_climate_enabled,
+        "skill_automations_enabled": runtime.skill_automations_enabled,
+        "skill_timers_enabled": runtime.skill_timers_enabled,
+        "skill_notify_enabled": runtime.skill_notify_enabled,
+        "skill_system_enabled": runtime.skill_system_enabled,
+        "skill_status_enabled": runtime.skill_status_enabled,
         "pipelines_pending": runtime.cache.pending_count,
         "pipelines_completed": runtime.cache.completed_count,
     }

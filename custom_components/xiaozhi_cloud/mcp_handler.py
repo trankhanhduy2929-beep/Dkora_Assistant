@@ -237,6 +237,190 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["entity_id"],
         },
     },
+    {
+        "name": "homeassistant_media_play",
+        "description": "Play media on a media_player entity. Optionally start specific media_content_id with its media_content_type.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_id": {
+                    "type": "string",
+                    "description": "Media player entity ID.",
+                },
+                "media_content_id": {
+                    "type": "string",
+                    "description": "Optional media URL or media-source ID to play.",
+                },
+                "media_content_type": {
+                    "type": "string",
+                    "description": "Optional content type such as music or video.",
+                },
+            },
+            "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_media_pause",
+        "description": "Pause playback on a media_player entity.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"entity_id": {"type": "string"}},
+            "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_media_stop",
+        "description": "Stop playback on a media_player entity.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"entity_id": {"type": "string"}},
+            "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_media_next_track",
+        "description": "Skip to the next track on a media_player entity.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"entity_id": {"type": "string"}},
+            "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_media_set_volume",
+        "description": "Set a media_player volume. volume_percent is 0-100.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_id": {"type": "string"},
+                "volume_percent": {
+                    "type": "integer",
+                    "description": "Volume percent 0-100.",
+                },
+            },
+            "required": ["entity_id", "volume_percent"],
+        },
+    },
+    {
+        "name": "homeassistant_climate_set_temperature",
+        "description": "Set the target temperature of a climate entity.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_id": {"type": "string"},
+                "temperature": {
+                    "type": "number",
+                    "description": "Target temperature in the entity's unit.",
+                },
+            },
+            "required": ["entity_id", "temperature"],
+        },
+    },
+    {
+        "name": "homeassistant_climate_set_mode",
+        "description": "Set HVAC mode of a climate entity, e.g. heat, cool, auto, off, dry, fan_only.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_id": {"type": "string"},
+                "hvac_mode": {"type": "string"},
+            },
+            "required": ["entity_id", "hvac_mode"],
+        },
+    },
+    {
+        "name": "homeassistant_activate_scene",
+        "description": "Activate a scene entity.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"entity_id": {"type": "string"}},
+            "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_run_script",
+        "description": "Run a script entity, optionally with variables.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_id": {"type": "string"},
+                "variables": {
+                    "type": "object",
+                    "description": "Optional script variables.",
+                },
+            },
+            "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_set_automation_enabled",
+        "description": "Enable or disable an automation entity.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_id": {"type": "string"},
+                "enabled": {"type": "boolean"},
+            },
+            "required": ["entity_id", "enabled"],
+        },
+    },
+    {
+        "name": "homeassistant_start_timer",
+        "description": "Start a timer entity. duration may be seconds (number) or a string like 00:05:00.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_id": {"type": "string"},
+                "duration": {
+                    "description": "Optional duration: seconds number or HH:MM:SS string."
+                },
+            },
+            "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_pause_timer",
+        "description": "Pause a timer entity.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"entity_id": {"type": "string"}},
+            "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_cancel_timer",
+        "description": "Cancel/reset a timer entity.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"entity_id": {"type": "string"}},
+            "required": ["entity_id"],
+        },
+    },
+    {
+        "name": "homeassistant_notify",
+        "description": "Send a notification to the user (persistent notification in Home Assistant).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "message": {"type": "string", "description": "Notification text."},
+                "title": {
+                    "type": "string",
+                    "description": "Optional notification title.",
+                },
+            },
+            "required": ["message"],
+        },
+    },
+    {
+        "name": "homeassistant_get_system_info",
+        "description": "Get Home Assistant system information: version, location, language, timezone, entity counts and sun state.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "homeassistant_home_summary",
+        "description": "Summarize the whole home at once: lights on, locks, covers, climates, people home, media players, timers. Use for questions like 'is everything off at home?'.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
 ]
 
 
@@ -250,6 +434,22 @@ TOOL_SKILLS: dict[str, str] = {
     "homeassistant_get_areas": "home",
     "homeassistant_list_cameras": "camera",
     "homeassistant_describe_camera": "camera",
+    "homeassistant_media_play": "media",
+    "homeassistant_media_pause": "media",
+    "homeassistant_media_stop": "media",
+    "homeassistant_media_next_track": "media",
+    "homeassistant_media_set_volume": "media",
+    "homeassistant_climate_set_temperature": "climate",
+    "homeassistant_climate_set_mode": "climate",
+    "homeassistant_activate_scene": "automations",
+    "homeassistant_run_script": "automations",
+    "homeassistant_set_automation_enabled": "automations",
+    "homeassistant_start_timer": "timers",
+    "homeassistant_pause_timer": "timers",
+    "homeassistant_cancel_timer": "timers",
+    "homeassistant_notify": "notify",
+    "homeassistant_get_system_info": "system",
+    "homeassistant_home_summary": "status",
 }
 """Tool name -> skill pack that enables it."""
 
@@ -369,6 +569,37 @@ class MCPHandler:
                 data = self._list_cameras(arguments)
             elif name == "homeassistant_describe_camera":
                 data = await self._describe_camera(arguments)
+            elif name in (
+                "homeassistant_media_play",
+                "homeassistant_media_pause",
+                "homeassistant_media_stop",
+                "homeassistant_media_next_track",
+                "homeassistant_media_set_volume",
+            ):
+                data = await self._media_control(name, arguments)
+            elif name in (
+                "homeassistant_climate_set_temperature",
+                "homeassistant_climate_set_mode",
+            ):
+                data = await self._climate_control(name, arguments)
+            elif name in (
+                "homeassistant_activate_scene",
+                "homeassistant_run_script",
+                "homeassistant_set_automation_enabled",
+            ):
+                data = await self._automation_control(name, arguments)
+            elif name in (
+                "homeassistant_start_timer",
+                "homeassistant_pause_timer",
+                "homeassistant_cancel_timer",
+            ):
+                data = await self._timer_control(name, arguments)
+            elif name == "homeassistant_notify":
+                data = await self._notify(arguments)
+            elif name == "homeassistant_get_system_info":
+                data = self._system_info()
+            elif name == "homeassistant_home_summary":
+                data = self._home_summary()
             else:
                 return self._tool_error(f"Unknown tool: {name}")
         except Exception as err:
@@ -488,6 +719,264 @@ class MCPHandler:
             "action": name,
             "entity_id": entity_id,
             "state": self._serialize_state(entity_id),
+        }
+
+    async def _call_entity_service(
+        self,
+        entity_id: str,
+        service: str,
+        service_data: dict[str, Any] | None = None,
+        *,
+        expected_domain: str | None = None,
+    ) -> dict[str, Any]:
+        """Call one entity service and return the fresh state."""
+        entity_id = str(entity_id or "").strip()
+        if "." not in entity_id:
+            raise ValueError(f"Invalid entity_id: {entity_id!r}")
+        domain = entity_id.split(".", 1)[0]
+        if not _NAME_PATTERN.match(domain):
+            raise ValueError(f"Invalid entity_id: {entity_id!r}")
+        if expected_domain is not None and domain != expected_domain:
+            raise ValueError(
+                f"entity_id must be a {expected_domain} entity, got {entity_id}"
+            )
+
+        _LOGGER.info(
+            "MCP entity service %s.%s target=%s data=%s",
+            domain,
+            service,
+            entity_id,
+            service_data or {},
+        )
+        await self._hass.services.async_call(
+            domain,
+            service,
+            service_data or {},
+            target={"entity_id": entity_id},
+            blocking=True,
+        )
+        await asyncio.sleep(0.5)
+        return {
+            "success": True,
+            "service": f"{domain}.{service}",
+            "entity_id": entity_id,
+            "state": self._serialize_state(entity_id),
+        }
+
+    async def _media_control(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        """Handle media_player tools."""
+        entity_id = str(args.get("entity_id") or "")
+        if name == "homeassistant_media_play":
+            service_data: dict[str, Any] = {}
+            for key in ("media_content_id", "media_content_type"):
+                value = args.get(key)
+                if value:
+                    service_data[key] = str(value)
+            return await self._call_entity_service(
+                entity_id, "media_play", service_data, expected_domain="media_player"
+            )
+        if name == "homeassistant_media_set_volume":
+            volume = args.get("volume_percent")
+            if isinstance(volume, bool) or not isinstance(volume, (int, float)):
+                raise ValueError("volume_percent (0-100) is required")
+            if not 0 <= volume <= 100:
+                raise ValueError("volume_percent must be between 0 and 100")
+            return await self._call_entity_service(
+                entity_id,
+                "volume_set",
+                {"volume_level": float(volume) / 100.0},
+                expected_domain="media_player",
+            )
+        service_by_tool = {
+            "homeassistant_media_pause": "media_pause",
+            "homeassistant_media_stop": "media_stop",
+            "homeassistant_media_next_track": "media_next_track",
+        }
+        return await self._call_entity_service(
+            entity_id,
+            service_by_tool[name],
+            expected_domain="media_player",
+        )
+
+    async def _climate_control(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        """Handle climate tools."""
+        entity_id = str(args.get("entity_id") or "")
+        if name == "homeassistant_climate_set_temperature":
+            temperature = args.get("temperature")
+            if isinstance(temperature, bool) or not isinstance(
+                temperature, (int, float)
+            ):
+                raise ValueError("temperature (number) is required")
+            return await self._call_entity_service(
+                entity_id,
+                "set_temperature",
+                {"temperature": float(temperature)},
+                expected_domain="climate",
+            )
+        hvac_mode = str(args.get("hvac_mode") or "").strip().lower()
+        if not hvac_mode:
+            raise ValueError("hvac_mode is required")
+        return await self._call_entity_service(
+            entity_id,
+            "set_hvac_mode",
+            {"hvac_mode": hvac_mode},
+            expected_domain="climate",
+        )
+
+    async def _automation_control(
+        self, name: str, args: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Handle scene/script/automation tools."""
+        entity_id = str(args.get("entity_id") or "")
+        if name == "homeassistant_activate_scene":
+            return await self._call_entity_service(
+                entity_id, "turn_on", expected_domain="scene"
+            )
+        if name == "homeassistant_run_script":
+            variables = args.get("variables") or {}
+            if not isinstance(variables, dict):
+                raise ValueError("variables must be an object")
+            service_data = {"variables": variables} if variables else {}
+            return await self._call_entity_service(
+                entity_id, "turn_on", service_data, expected_domain="script"
+            )
+        enabled = args.get("enabled")
+        if not isinstance(enabled, bool):
+            raise ValueError("enabled (boolean) is required")
+        return await self._call_entity_service(
+            entity_id,
+            "turn_on" if enabled else "turn_off",
+            expected_domain="automation",
+        )
+
+    async def _timer_control(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        """Handle timer tools."""
+        entity_id = str(args.get("entity_id") or "")
+        if name == "homeassistant_start_timer":
+            service_data: dict[str, Any] = {}
+            duration = args.get("duration")
+            if duration is not None:
+                service_data["duration"] = _format_timer_duration(duration)
+            return await self._call_entity_service(
+                entity_id, "start", service_data, expected_domain="timer"
+            )
+        service = "pause" if name == "homeassistant_pause_timer" else "cancel"
+        return await self._call_entity_service(
+            entity_id, service, expected_domain="timer"
+        )
+
+    async def _notify(self, args: dict[str, Any]) -> dict[str, Any]:
+        """Send a persistent notification."""
+        message = str(args.get("message") or "").strip()
+        if not message:
+            raise ValueError("message is required")
+        title = str(args.get("title") or "").strip()
+        service_data: dict[str, Any] = {"message": message}
+        if title:
+            service_data["title"] = title
+        _LOGGER.info("MCP homeassistant_notify title=%s", title or None)
+        await self._hass.services.async_call(
+            "persistent_notification",
+            "create",
+            service_data,
+            blocking=True,
+        )
+        return {
+            "success": True,
+            "delivered": "persistent_notification",
+            "message": message,
+        }
+
+    def _system_info(self) -> dict[str, Any]:
+        """Return basic Home Assistant system information."""
+        from homeassistant.const import __version__ as ha_version
+
+        config = getattr(self._hass, "config", None)
+        states = self._hass.states.async_all()
+        domains = {s.entity_id.split(".", 1)[0] for s in states}
+        sun = self._hass.states.get("sun.sun")
+        return {
+            "version": ha_version,
+            "location_name": getattr(config, "location_name", None),
+            "language": getattr(config, "language", None),
+            "country": getattr(config, "country", None),
+            "time_zone": str(getattr(config, "time_zone", "") or "") or None,
+            "entities_total": len(states),
+            "domains_total": len(domains),
+            "sun": (
+                {
+                    "state": sun.state,
+                    "next_rising": sun.attributes.get("next_rising"),
+                    "next_setting": sun.attributes.get("next_setting"),
+                }
+                if sun is not None
+                else None
+            ),
+        }
+
+    def _home_summary(self) -> dict[str, Any]:
+        """Summarize the whole home in one read-only snapshot."""
+        states = self._hass.states.async_all()
+
+        def by_domain(domain: str):
+            return [s for s in states if s.entity_id.startswith(f"{domain}.")]
+
+        def names(items) -> list[str]:
+            return [
+                str(s.attributes.get("friendly_name") or s.entity_id) for s in items
+            ]
+
+        lights = by_domain("light")
+        lights_on = [s for s in lights if s.state == "on"]
+        locks = by_domain("lock")
+        covers = by_domain("cover")
+        climates = by_domain("climate")
+        persons = by_domain("person")
+        players = by_domain("media_player")
+        timers = by_domain("timer")
+
+        return {
+            "lights": {
+                "on": len(lights_on),
+                "total": len(lights),
+                "on_entities": names(lights_on),
+            },
+            "locks": {
+                "locked": sum(1 for s in locks if s.state == "locked"),
+                "unlocked": sum(1 for s in locks if s.state == "unlocked"),
+                "total": len(locks),
+            },
+            "covers": {
+                "open": sum(1 for s in covers if s.state == "open"),
+                "closed": sum(1 for s in covers if s.state == "closed"),
+                "total": len(covers),
+            },
+            "climates": [
+                {
+                    "entity_id": s.entity_id,
+                    "state": s.state,
+                    "hvac_mode": s.attributes.get("hvac_mode"),
+                    "current_temperature": s.attributes.get("current_temperature"),
+                    "target_temperature": s.attributes.get("temperature"),
+                }
+                for s in climates
+            ],
+            "people": {
+                "home": names([s for s in persons if s.state == "home"]),
+                "not_home": names([s for s in persons if s.state == "not_home"]),
+            },
+            "media_players": {
+                "playing": sum(1 for s in players if s.state == "playing"),
+                "paused": sum(1 for s in players if s.state == "paused"),
+                "idle": sum(1 for s in players if s.state == "idle"),
+                "playing_entities": names([s for s in players if s.state == "playing"]),
+            },
+            "timers": {
+                "active": sum(1 for s in timers if s.state == "active"),
+                "paused": sum(1 for s in timers if s.state == "paused"),
+                "idle": sum(1 for s in timers if s.state == "idle"),
+                "total": len(timers),
+            },
         }
 
     def _get_states(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -714,6 +1203,22 @@ def _normalize_id_list(value: Any) -> list[str]:
     if isinstance(value, list):
         return [str(item) for item in value if item]
     return []
+
+
+def _format_timer_duration(duration: Any) -> Any:
+    """Normalize a timer duration to an HA time_period string/dict."""
+    if isinstance(duration, bool):
+        raise ValueError("duration must be seconds or an HH:MM:SS string")
+    if isinstance(duration, (int, float)):
+        total_seconds = max(0, round(duration))
+        hours, remainder = divmod(total_seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+    if isinstance(duration, str) and duration.strip():
+        return duration.strip()
+    if isinstance(duration, dict) and duration:
+        return duration
+    raise ValueError("duration must be seconds, an HH:MM:SS string, or an object")
 
 
 def _entry_area_id(hass: HomeAssistant, registry: Any, entry: Any) -> str | None:

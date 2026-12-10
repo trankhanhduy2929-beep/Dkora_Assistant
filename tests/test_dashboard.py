@@ -16,6 +16,13 @@ def _entity_ids() -> dict[str, str]:
         "switch": "switch.dkora_assistant_text_bridge",
         "skill_home": "switch.dkora_assistant_skill_smart_home",
         "skill_camera": "switch.dkora_assistant_skill_camera",
+        "skill_media": "switch.dkora_assistant_skill_media",
+        "skill_climate": "switch.dkora_assistant_skill_climate",
+        "skill_automations": "switch.dkora_assistant_skill_automations",
+        "skill_timers": "switch.dkora_assistant_skill_timers",
+        "skill_notify": "switch.dkora_assistant_skill_notify",
+        "skill_system": "switch.dkora_assistant_skill_system",
+        "skill_status": "switch.dkora_assistant_skill_home_status",
         "button": "button.dkora_assistant_reconnect",
         "sensor": "sensor.dkora_assistant_connection",
     }
@@ -40,6 +47,13 @@ def test_dashboard_config_structure() -> None:
     }
     assert "switch.dkora_assistant_skill_smart_home" in all_entities
     assert "switch.dkora_assistant_skill_camera" in all_entities
+    assert "switch.dkora_assistant_skill_media" in all_entities
+    assert "switch.dkora_assistant_skill_climate" in all_entities
+    assert "switch.dkora_assistant_skill_automations" in all_entities
+    assert "switch.dkora_assistant_skill_timers" in all_entities
+    assert "switch.dkora_assistant_skill_notify" in all_entities
+    assert "switch.dkora_assistant_skill_system" in all_entities
+    assert "switch.dkora_assistant_skill_home_status" in all_entities
     assert "switch.dkora_assistant_text_bridge" in all_entities
     assert "button.dkora_assistant_reconnect" in all_entities
     assert "sensor.dkora_assistant_connection" in all_entities

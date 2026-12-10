@@ -58,5 +58,12 @@ class XiaozhiConnectionSensor(XiaozhiBaseEntity, SensorEntity):
             "text_bridge_enabled": self.runtime.text_bridge_enabled,
             "skill_home_enabled": self.runtime.skill_home_enabled,
             "skill_camera_enabled": self.runtime.skill_camera_enabled,
+            "skill_media_enabled": self.runtime.skill_media_enabled,
+            "skill_climate_enabled": self.runtime.skill_climate_enabled,
+            "skill_automations_enabled": self.runtime.skill_automations_enabled,
+            "skill_timers_enabled": self.runtime.skill_timers_enabled,
+            "skill_notify_enabled": self.runtime.skill_notify_enabled,
+            "skill_system_enabled": self.runtime.skill_system_enabled,
+            "skill_status_enabled": self.runtime.skill_status_enabled,
             "version": VERSION,
         }

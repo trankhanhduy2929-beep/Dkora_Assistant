@@ -25,6 +25,13 @@ class XiaozhiRuntime:
     text_bridge_enabled: bool = True
     skill_home_enabled: bool = True
     skill_camera_enabled: bool = True
+    skill_media_enabled: bool = True
+    skill_climate_enabled: bool = True
+    skill_automations_enabled: bool = True
+    skill_timers_enabled: bool = True
+    skill_notify_enabled: bool = True
+    skill_system_enabled: bool = True
+    skill_status_enabled: bool = True
 
 
 type XiaozhiCloudConfigEntry = ConfigEntry[XiaozhiRuntime]

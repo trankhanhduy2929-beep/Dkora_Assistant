@@ -329,3 +329,118 @@ async def test_list_cameras_and_get_states() -> None:
     payload = json.loads(response["result"]["content"][0]["text"])  # type: ignore[index]
     assert payload["states"][0]["state"] == "on"
     assert payload["states"][1]["state"] is None
+
+
+async def test_media_climate_and_timer_tools() -> None:
+    """Media, climate, and timer tools call their domain services."""
+    hass = _make_hass(
+        {
+            "media_player.speaker": _fake_state("media_player.speaker", "idle"),
+            "climate.living_room": _fake_state("climate.living_room", "heat"),
+            "timer.cooking": _fake_state("timer.cooking", "idle"),
+        }
+    )
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+
+    async def call(name: str, arguments: dict):
+        return await handler.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {"name": name, "arguments": arguments},
+            }
+        )
+
+    response = await call(
+        "homeassistant_media_set_volume",
+        {"entity_id": "media_player.speaker", "volume_percent": 40},
+    )
+    assert response["result"]["isError"] is False  # type: ignore[index]
+
+    response = await call(
+        "homeassistant_climate_set_temperature",
+        {"entity_id": "climate.living_room", "temperature": 24},
+    )
+    assert response["result"]["isError"] is False  # type: ignore[index]
+
+    response = await call(
+        "homeassistant_start_timer",
+        {"entity_id": "timer.cooking", "duration": 300},
+    )
+    assert response["result"]["isError"] is False  # type: ignore[index]
+
+    calls = hass.services.calls  # type: ignore[attr-defined]
+    assert [c["service"] for c in calls] == ["volume_set", "set_temperature", "start"]
+    assert calls[0]["service_data"] == {"volume_level": 0.4}
+    assert calls[1]["service_data"] == {"temperature": 24.0}
+    assert calls[2]["service_data"] == {"duration": "00:05:00"}
+
+
+async def test_media_tool_rejects_wrong_domain() -> None:
+    """Media tools require a media_player entity."""
+    hass = _make_hass({"light.kitchen": _fake_state("light.kitchen", "off")})
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 11,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_media_pause",
+                "arguments": {"entity_id": "light.kitchen"},
+            },
+        }
+    )
+    assert response["result"]["isError"] is True  # type: ignore[index]
+    assert hass.services.calls == []  # type: ignore[attr-defined]
+
+
+async def test_automation_notify_system_and_summary_tools() -> None:
+    """Automations, notify, system info, and home summary tools work."""
+    hass = _make_hass(
+        {
+            "light.kitchen": _fake_state("light.kitchen", "on"),
+            "light.bedroom": _fake_state("light.bedroom", "off"),
+            "lock.front_door": _fake_state("lock.front_door", "locked"),
+            "person.dad": _fake_state("person.dad", "home"),
+            "script.movie_night": _fake_state("script.movie_night", "off"),
+        }
+    )
+    hass.config = SimpleNamespace(  # type: ignore[attr-defined]
+        location_name="Home",
+        language="vi",
+        country="VN",
+        time_zone="Asia/Ho_Chi_Minh",
+    )
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+
+    async def call(name: str, arguments: dict | None = None):
+        resp = await handler.handle_request(
+            {
+                "jsonrpc": "2.0",
+                "id": 12,
+                "method": "tools/call",
+                "params": {"name": name, "arguments": arguments or {}},
+            }
+        )
+        assert resp["result"]["isError"] is False, resp  # type: ignore[index]
+        return json.loads(resp["result"]["content"][0]["text"])  # type: ignore[index]
+
+    payload = await call(
+        "homeassistant_run_script",
+        {"entity_id": "script.movie_night", "variables": {"scene": "movie"}},
+    )
+    assert payload["success"] is True
+
+    payload = await call("homeassistant_notify", {"message": "Đèn đã tắt"})
+    assert payload["delivered"] == "persistent_notification"
+
+    payload = await call("homeassistant_get_system_info")
+    assert payload["location_name"] == "Home"
+    assert payload["entities_total"] == 5
+
+    payload = await call("homeassistant_home_summary")
+    assert payload["lights"]["on"] == 1
+    assert payload["locks"]["locked"] == 1
+    assert payload["people"]["home"] == ["Dad"]
