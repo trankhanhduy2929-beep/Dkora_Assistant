@@ -245,7 +245,9 @@ class XiaozhiClient:
             "type": MSG_TYPE_HELLO,
             "version": HELLO_VERSION,
             "transport": "websocket",
-            "features": {"mcp": False},
+            # Advertise MCP like the reference cloud client: bound agents may
+            # wait for the MCP initialize/tools exchange before answering.
+            "features": {"mcp": True},
             "audio_params": {
                 "format": "opus",
                 "sample_rate": INPUT_SAMPLE_RATE,
@@ -611,11 +613,13 @@ class XiaozhiClient:
         await self._async_abort_current("A new voice request started")
         self._current = request
 
-        message: dict[str, Any] = {
-            "type": MSG_TYPE_LISTEN,
-            "state": LISTEN_STATE_START,
-            "mode": "manual",
-        }
+        message: dict[str, Any] = self._with_session(
+            {
+                "type": MSG_TYPE_LISTEN,
+                "state": LISTEN_STATE_START,
+                "mode": "manual",
+            }
+        )
         if language:
             message["language"] = language
         try:
@@ -676,11 +680,13 @@ class XiaozhiClient:
         request = XiaozhiRequest(mode=RequestMode.TEXT, language=language)
         self._current = request
 
-        message: dict[str, Any] = {
-            "type": MSG_TYPE_LISTEN,
-            "state": LISTEN_STATE_DETECT,
-            "text": text,
-        }
+        message: dict[str, Any] = self._with_session(
+            {
+                "type": MSG_TYPE_LISTEN,
+                "state": LISTEN_STATE_DETECT,
+                "text": text,
+            }
+        )
         if language:
             message["language"] = language
         try:
@@ -700,7 +706,7 @@ class XiaozhiClient:
                 self._current = None
             with contextlib.suppress(XiaozhiConnectionError):
                 await self._async_send_json(
-                    {"type": MSG_TYPE_ABORT, "reason": "timeout"}
+                    self._with_session({"type": MSG_TYPE_ABORT, "reason": "timeout"})
                 )
             raise XiaozhiRequestError("Xiaozhi response timed out") from err
         finally:
@@ -724,7 +730,9 @@ class XiaozhiClient:
             # Aborting is best-effort; a broken socket must never block the
             # new request that triggered the abort.
             with contextlib.suppress(Exception):
-                await self._async_send_json({"type": MSG_TYPE_ABORT, "reason": reason})
+                await self._async_send_json(
+                    self._with_session({"type": MSG_TYPE_ABORT, "reason": reason})
+                )
         request.fail(reason)
 
     def _fail_current(self, error: str) -> None:
@@ -753,6 +761,12 @@ class XiaozhiClient:
             ) as err:
                 self._last_error = f"WebSocket send failed: {err}"
                 raise XiaozhiConnectionError("WebSocket is closed") from err
+
+    def _with_session(self, message: dict[str, Any]) -> dict[str, Any]:
+        """Add the hello session_id to a message when known (like firmware)."""
+        if self._session_id:
+            message["session_id"] = self._session_id
+        return message
 
     def _notify_connection_change(self) -> None:
         """Notify the entities that the connection state changed."""

@@ -152,6 +152,23 @@ async def test_send_failure_is_wrapped() -> None:
         await client.async_send_audio(b"opus")
 
 
+async def test_send_text_includes_session_id_when_known() -> None:
+    """Listen messages carry the hello session_id like real firmware."""
+    client = _client()
+    ws = FakeWS()
+    client._ws = ws  # type: ignore[assignment]
+    client._connected = True
+    client._session_id = "session-123"
+
+    task = asyncio.create_task(client.async_send_text("hello", "vi"))
+    await asyncio.sleep(0.05)
+    client._handle_tts({"state": "sentence_start", "text": "Xin chào"})
+    client._handle_tts({"state": "stop"})
+    await asyncio.wait_for(task, 2)
+
+    assert ws.sent[0]["session_id"] == "session-123"
+
+
 async def test_send_text_waits_then_fails_fast_when_configured() -> None:
     """Without a socket, text waits for reconnect then reports reconnecting."""
     client = _client()
