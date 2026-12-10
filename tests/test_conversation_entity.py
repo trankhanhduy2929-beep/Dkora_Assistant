@@ -19,6 +19,7 @@ from homeassistant.core import Context
 
 from custom_components.xiaozhi_cloud.conversation import (
     XiaozhiConversationEntity,
+    _split_text,
 )
 
 
@@ -33,6 +34,15 @@ def test_advertises_control_feature() -> None:
     """
     entity = object.__new__(XiaozhiConversationEntity)
     assert entity.supported_features & ConversationEntityFeature.CONTROL
+
+
+def test_split_text_for_tts_engine() -> None:
+    """Long text is split into TTS-sized chunks without losing content."""
+    text = "Câu một. " + ("Câu hai rất dài " * 30) + "Hết."
+    chunks = _split_text(text, max_chars=60)
+    assert chunks
+    assert all(len(chunk) <= 60 for chunk in chunks)
+    assert "".join(chunks).replace(" ", "") == text.replace(" ", "")
 
 
 async def test_long_typed_text_returns_voice_hint() -> None:

@@ -38,6 +38,7 @@ async def async_get_config_entry_diagnostics(
         "pipeline_timeout": runtime.config.pipeline_timeout,
         "ffmpeg_path": runtime.config.ffmpeg_path,
         "ffmpeg_available": runtime.ffmpeg_available,
+        "text_tts_engine": runtime.text_tts_engine,
         "pipelines_pending": runtime.cache.pending_count,
         "pipelines_completed": runtime.cache.completed_count,
     }

@@ -49,13 +49,15 @@
           "response_timeout": "Timeout phản hồi (giây)",
           "pipeline_timeout": "Timeout pipeline thoại (giây)",
           "ffmpeg_path": "Đường dẫn FFmpeg",
-          "language": "Ghi đè ngôn ngữ"
+          "language": "Ghi đè ngôn ngữ",
+          "text_tts_engine": "TTS engine cho chat văn bản"
         },
         "data_description": {
           "response_timeout": "Thời gian chờ tối đa cho chat văn bản.",
           "pipeline_timeout": "Thời gian chờ tối đa cho LLM và audio TTS sau khi nhận dạng xong.",
           "ffmpeg_path": "Thường là `ffmpeg`. Dùng đường dẫn tuyệt đối nếu FFmpeg không có trên PATH.",
-          "language": "Ví dụ `vi`, `vi-VN` hoặc `en-US`. Để trống dùng ngôn ngữ Home Assistant."
+          "language": "Ví dụ `vi`, `vi-VN` hoặc `en-US`. Để trống dùng ngôn ngữ Home Assistant.",
+          "text_tts_engine": "Engine dùng để đọc câu gõ tay trước khi gửi lên Xiaozhi. Để trống để tự chọn Google Translate hoặc Piper. Lệnh thoại không bị ảnh hưởng."
         }
       }
     },

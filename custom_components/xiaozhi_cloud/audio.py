@@ -447,6 +447,81 @@ async def opus_frames_to_wav(
     return buffer.getvalue()
 
 
+_FFMPEG_INPUT_FORMATS: Final[dict[str, str]] = {
+    "mp3": "mp3",
+    "wav": "wav",
+    "ogg": "ogg",
+    "opus": "ogg",
+    "flac": "flac",
+    "m4a": "mp4",
+    "aac": "aac",
+    "webm": "webm",
+}
+
+
+async def decode_audio_to_pcm16(
+    audio: bytes,
+    extension: str,
+    ffmpeg_path: str = "ffmpeg",
+    sample_rate: int = INPUT_SAMPLE_RATE,
+    channels: int = INPUT_CHANNELS,
+) -> bytes | None:
+    """Decode a TTS audio blob (mp3/wav/ogg/...) to raw 16-bit PCM.
+
+    Used by the typed-text bridge: Home Assistant TTS engines return MP3 or
+    WAV, while the Xiaozhi device protocol expects 16 kHz mono PCM frames.
+    """
+    if not audio:
+        return None
+
+    if resolved := resolve_ffmpeg(ffmpeg_path):
+        executable = resolved
+    else:
+        _LOGGER.error("FFmpeg executable not found: %s", ffmpeg_path)
+        return None
+
+    args = [executable, "-hide_banner", "-loglevel", "error"]
+    input_format = _FFMPEG_INPUT_FORMATS.get(extension.lower().lstrip("."))
+    if input_format:
+        args.extend(["-f", input_format])
+    args.extend(
+        [
+            "-i",
+            "pipe:0",
+            "-f",
+            "s16le",
+            "-ar",
+            str(sample_rate),
+            "-ac",
+            str(channels),
+            "pipe:1",
+        ]
+    )
+
+    proc = await asyncio.create_subprocess_exec(
+        *args,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        async with asyncio.timeout(30):
+            stdout_data, stderr_data = await proc.communicate(input=audio)
+    except TimeoutError:
+        proc.kill()
+        await proc.wait()
+        _LOGGER.error("FFmpeg TTS decode timed out")
+        return None
+
+    if proc.returncode != 0:
+        _LOGGER.error(
+            "FFmpeg TTS decode failed: %s",
+            stderr_data.decode(errors="replace").strip(),
+        )
+        return None
+    return stdout_data or None
+
+
 def generate_silence_wav(
     duration_ms: int = 300,
     sample_rate: int = DEFAULT_OUTPUT_SAMPLE_RATE,

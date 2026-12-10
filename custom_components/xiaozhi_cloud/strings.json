@@ -49,13 +49,15 @@
           "response_timeout": "Response timeout (seconds)",
           "pipeline_timeout": "Voice pipeline timeout (seconds)",
           "ffmpeg_path": "FFmpeg path",
-          "language": "Language override"
+          "language": "Language override",
+          "text_tts_engine": "Text-to-voice engine"
         },
         "data_description": {
           "response_timeout": "Maximum wait for a typed chat response.",
           "pipeline_timeout": "Maximum wait for the LLM and TTS audio after speech recognition.",
           "ffmpeg_path": "Usually `ffmpeg`. Use an absolute path if FFmpeg is not on PATH.",
-          "language": "For example `vi`, `vi-VN` or `en-US`. Empty means use the Home Assistant language."
+          "language": "For example `vi`, `vi-VN` or `en-US`. Empty means use the Home Assistant language.",
+          "text_tts_engine": "Engine used to speak typed text before sending it to Xiaozhi. Leave empty to auto-select Google Translate or Piper. Voice commands are unaffected."
         }
       }
     },

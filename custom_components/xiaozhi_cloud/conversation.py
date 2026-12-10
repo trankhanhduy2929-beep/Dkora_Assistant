@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
+import re
 import uuid
 from typing import Literal
 
@@ -20,9 +22,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import intent
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import VOICE_ONLY_ERROR
+from .audio import AudioError, decode_audio_to_pcm16, pcm_to_opus_frames
+from .const import STT_TIMEOUT, VOICE_ONLY_ERROR
 from .entity import XiaozhiBaseEntity
 from .exceptions import XiaozhiConnectionError, XiaozhiError, XiaozhiRequestError
+from .models import RequestMode, XiaozhiRequest
 from .runtime import XiaozhiRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -36,7 +40,43 @@ _VOICE_ONLY_TEXT = (
     "Xiaozhi Cloud chỉ hỗ trợ lệnh thoại cho câu dài và điều khiển thiết bị. "
     "Anh bấm nút micro và nói lệnh, ví dụ “bật đèn phòng khách”."
 )
+_NO_TEXT_TTS_TEXT = (
+    "Chưa có TTS engine phụ để đọc câu gõ tay. Vào Settings → Devices & "
+    "services → Xiaozhi Cloud → Configure và chọn một TTS engine như "
+    "Google Translate hoặc Piper, hoặc bấm micro để nói trực tiếp."
+)
 _MAX_TEXT_CHARS = 40
+_TEXT_TTS_CHUNK_CHARS = 180
+
+
+def _split_text(text: str, max_chars: int = _TEXT_TTS_CHUNK_CHARS) -> list[str]:
+    """Split text into chunks the TTS engine can handle.
+
+    Google Translate TTS rejects very long requests, so split on sentence
+    punctuation and hard-wrap any remaining long segment.
+    """
+    text = " ".join(text.split())
+    if not text:
+        return []
+
+    parts = re.split(r"(?<=[.!?;:])\s+", text)
+    chunks: list[str] = []
+    current = ""
+    for part in parts:
+        if not part:
+            continue
+        if len(current) + len(part) + 1 <= max_chars:
+            current = f"{current} {part}".strip()
+            continue
+        if current:
+            chunks.append(current)
+        while len(part) > max_chars:
+            chunks.append(part[:max_chars])
+            part = part[max_chars:]
+        current = part
+    if current:
+        chunks.append(current)
+    return chunks
 
 
 async def async_setup_entry(
@@ -131,7 +171,17 @@ class XiaozhiConversationEntity(XiaozhiBaseEntity, ConversationEntity):
         return pipeline.response_text
 
     async def _async_run_text_turn(self, user_input: ConversationInput) -> str:
-        """Handle a typed Assist message without a preceding STT turn."""
+        """Handle a typed Assist message without a preceding STT turn.
+
+        The official cloud rejects long text in listen/detect, so first try
+        to speak the text with a secondary TTS engine and send it through the
+        normal voice pipeline. Fall back to the short cloud text mode when no
+        bridge is available.
+        """
+        bridged = await self._async_voice_text_turn(user_input)
+        if bridged:
+            return bridged
+
         if len(user_input.text) > _MAX_TEXT_CHARS:
             # The official cloud rejects long text in listen/detect; fail
             # fast with a clear instruction instead of waiting for a timeout.
@@ -139,6 +189,8 @@ class XiaozhiConversationEntity(XiaozhiBaseEntity, ConversationEntity):
                 "Typed text is too long for the Xiaozhi cloud (%d chars)",
                 len(user_input.text),
             )
+            if not getattr(self.runtime, "text_tts_engine", None):
+                return _NO_TEXT_TTS_TEXT
             return _VOICE_ONLY_TEXT
 
         try:
@@ -173,3 +225,143 @@ class XiaozhiConversationEntity(XiaozhiBaseEntity, ConversationEntity):
         self.runtime.cache.complete(result, response_text, audio_frames)
         self.runtime.cache.mark_conversation_used(result)
         return response_text
+
+    # ------------------------------------------------------------------
+    # Typed text -> voice bridge
+    # ------------------------------------------------------------------
+    async def _async_voice_text_turn(self, user_input: ConversationInput) -> str | None:
+        """Speak typed text locally, then run it through the Xiaozhi voice path."""
+        if not getattr(self.runtime, "text_tts_engine", None):
+            _LOGGER.debug("No secondary TTS engine configured for text chat")
+            return None
+        if not getattr(self.runtime, "ffmpeg_available", False):
+            _LOGGER.warning("FFmpeg unavailable; cannot bridge typed text to voice")
+            return None
+
+        pcm = await self._async_synthesize_text(user_input.text, user_input.language)
+        if not pcm:
+            return None
+
+        request = XiaozhiRequest(
+            mode=RequestMode.VOICE,
+            language=user_input.language,
+        )
+        try:
+            await self.runtime.client.async_start_voice(
+                request, language=user_input.language
+            )
+
+            async def pcm_stream():
+                for offset in range(0, len(pcm), 3200):
+                    yield pcm[offset : offset + 3200]
+                    await asyncio.sleep(0)
+
+            async for opus_frame in pcm_to_opus_frames(
+                pcm_stream(),
+                ffmpeg_path=self.runtime.config.ffmpeg_path,
+            ):
+                await self.runtime.client.async_send_audio(opus_frame)
+            await self.runtime.client.async_stop_voice()
+
+            async with asyncio.timeout(STT_TIMEOUT):
+                await request.stt_event.wait()
+            async with asyncio.timeout(self.runtime.config.pipeline_timeout):
+                await request.tts_done.wait()
+        except (TimeoutError, XiaozhiError, OSError, AudioError) as err:
+            _LOGGER.warning("Typed-text voice bridge failed: %s", err)
+            with contextlib.suppress(Exception):
+                await self.runtime.client.async_abort("text bridge failed")
+            return None
+
+        if request.failed or not request.response_text:
+            _LOGGER.warning(
+                "Typed-text voice bridge returned no answer: %s", request.error
+            )
+            return None
+
+        transcript = request.stt_text or user_input.text
+        pipeline = self.runtime.cache.register(request.request_id, transcript)
+        self.runtime.cache.complete(
+            pipeline,
+            request.response_text,
+            list(request.audio_frames),
+        )
+        self.runtime.cache.mark_conversation_used(pipeline)
+        _LOGGER.debug(
+            "Typed-text bridge complete: heard=%r answer=%r",
+            transcript,
+            request.response_text[:80],
+        )
+        return request.response_text
+
+    async def _async_synthesize_text(self, text: str, language: str) -> bytes | None:
+        """Synthesize text with the configured HA TTS engine as 16 kHz PCM."""
+        engine = getattr(self.runtime, "text_tts_engine", None)
+        if not engine:
+            return None
+
+        chunks = _split_text(text)
+        if not chunks:
+            return None
+
+        pcm_parts: list[bytes] = []
+        for chunk in chunks:
+            audio = await self._async_tts_chunk(engine, chunk, language)
+            if audio is None:
+                return None
+            audio_bytes, extension = audio
+            pcm = await decode_audio_to_pcm16(
+                audio_bytes,
+                extension,
+                ffmpeg_path=self.runtime.config.ffmpeg_path,
+            )
+            if not pcm:
+                return None
+            pcm_parts.append(pcm)
+
+        return b"".join(pcm_parts)
+
+    async def _async_tts_chunk(
+        self,
+        engine: str,
+        text: str,
+        language: str,
+    ) -> tuple[bytes, str] | None:
+        """Render one chunk with the HA TTS engine, trying language variants."""
+        base_language = (language or "vi").split("-")[0]
+        languages: list[str] = []
+        for candidate in (base_language, language or "vi", "vi"):
+            if candidate and candidate not in languages:
+                languages.append(candidate)
+
+        from homeassistant.components import tts as tts_component
+
+        last_error: Exception | None = None
+        for candidate in languages:
+            stream = None
+            try:
+                stream = tts_component.async_create_stream(
+                    self.hass,
+                    engine=engine,
+                    language=candidate,
+                    options={},
+                )
+                stream.async_set_message(text)
+                audio = b"".join([part async for part in stream.async_stream_result()])
+                extension = stream.extension
+                if audio:
+                    return audio, extension
+            except Exception as err:
+                last_error = err
+            finally:
+                if stream is not None:
+                    with contextlib.suppress(Exception):
+                        stream.delete()
+
+        _LOGGER.warning(
+            "TTS engine %s failed for %r: %s",
+            engine,
+            text[:60],
+            last_error,
+        )
+        return None

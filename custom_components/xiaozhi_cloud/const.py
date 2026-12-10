@@ -6,7 +6,7 @@ from typing import Final
 
 DOMAIN: Final = "xiaozhi_cloud"
 NAME: Final = "Xiaozhi Cloud"
-VERSION: Final = "0.1.7"
+VERSION: Final = "0.1.8"
 
 # ---------------------------------------------------------------------------
 # Config entry keys
@@ -21,6 +21,7 @@ CONF_RESPONSE_TIMEOUT: Final = "response_timeout"
 CONF_PIPELINE_TIMEOUT: Final = "pipeline_timeout"
 CONF_FFMPEG_PATH: Final = "ffmpeg_path"
 CONF_LANGUAGE: Final = "language"
+CONF_TEXT_TTS_ENGINE: Final = "text_tts_engine"
 
 # ---------------------------------------------------------------------------
 # Cloud endpoints (official Xiaozhi cloud defaults)
@@ -149,7 +150,7 @@ SUPPORTED_LANGUAGES: Final[list[str]] = [
 ]
 
 # Attribution / user agent sent to the cloud.
-USER_AGENT: Final = "HomeAssistant-XiaozhiCloud/0.1.7"
+USER_AGENT: Final = "HomeAssistant-XiaozhiCloud/0.1.8"
 
 # Error marker used when the cloud rejects typed text as a wake-word payload.
 VOICE_ONLY_ERROR: Final = "voice_only_text"

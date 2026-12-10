@@ -7,12 +7,16 @@ import math
 import os
 import shutil
 import struct
+import subprocess
+import tempfile
 import wave
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
 
 from custom_components.xiaozhi_cloud.audio import (
+    decode_audio_to_pcm16,
     generate_silence_wav,
     opus_frames_to_wav,
     pack_audio_frame,
@@ -75,6 +79,38 @@ def _sine_pcm(sample_rate: int = 16000, seconds: float = 1.0) -> bytes:
 async def _pcm_chunks(data: bytes, size: int = 3200) -> AsyncIterator[bytes]:
     for offset in range(0, len(data), size):
         yield data[offset : offset + size]
+
+
+@pytest.mark.skipif(FFMPEG is None, reason="FFmpeg is not available")
+async def test_decode_tts_mp3_to_pcm16() -> None:
+    """A TTS MP3 blob is decoded to 16 kHz mono PCM for the cloud."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        mp3_path = Path(tmp_dir) / "tts.mp3"
+        subprocess.run(
+            [
+                FFMPEG,
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=0.5",
+                "-ac",
+                "1",
+                "-ar",
+                "16000",
+                "-b:a",
+                "32k",
+                str(mp3_path),
+            ],
+            check=True,
+        )
+        audio = mp3_path.read_bytes()
+
+    pcm = await decode_audio_to_pcm16(audio, "mp3", FFMPEG)
+    assert pcm
+    assert len(pcm) > 10000
 
 
 @pytest.mark.skipif(FFMPEG is None, reason="FFmpeg is not available")

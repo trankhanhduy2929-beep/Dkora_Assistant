@@ -19,6 +19,8 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -37,6 +39,7 @@ from .const import (
     CONF_PIPELINE_TIMEOUT,
     CONF_RESPONSE_TIMEOUT,
     CONF_SERVER_URL,
+    CONF_TEXT_TTS_ENGINE,
     DEFAULT_FFMPEG_PATH,
     DEFAULT_OTA_URL,
     DEFAULT_PIPELINE_TIMEOUT,
@@ -459,6 +462,9 @@ class XiaozhiCloudOptionsFlow(OptionsFlow):
                         ),
                         CONF_FFMPEG_PATH: ffmpeg_path,
                         CONF_LANGUAGE: str(user_input.get(CONF_LANGUAGE) or "").strip(),
+                        CONF_TEXT_TTS_ENGINE: str(
+                            user_input.get(CONF_TEXT_TTS_ENGINE) or ""
+                        ).strip(),
                     },
                 )
 
@@ -498,6 +504,10 @@ class XiaozhiCloudOptionsFlow(OptionsFlow):
                         CONF_LANGUAGE,
                         default=current.get(CONF_LANGUAGE, ""),
                     ): str,
+                    vol.Optional(
+                        CONF_TEXT_TTS_ENGINE,
+                        default=current.get(CONF_TEXT_TTS_ENGINE, ""),
+                    ): EntitySelector(EntitySelectorConfig(domain="tts")),
                 }
             ),
             errors=errors,

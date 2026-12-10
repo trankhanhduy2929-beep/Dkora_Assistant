@@ -9,5 +9,5 @@
   "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/trankhanhduy2929-beep/xiaozhi_cloud/issues",
   "loggers": ["custom_components.xiaozhi_cloud"],
-  "version": "0.1.7"
+  "version": "0.1.8"
 }
