@@ -560,12 +560,30 @@ class XiaozhiClient:
             _LOGGER.warning("Received MCP message but no handler configured")
             return
 
+        _LOGGER.debug(
+            "MCP request id=%s method=%s",
+            payload.get("id"),
+            payload.get("method"),
+        )
         response = await self._mcp_handler.handle_request(payload)
         if response is None:
             return  # notification, no response required
 
+        # The outer session_id is the routing field the cloud uses to match
+        # this reply to the waiting MCP request. Without it the backend waits
+        # until the turn times out (and may close the socket with 1006).
+        message: dict[str, Any] = {"type": MSG_TYPE_MCP, "payload": response}
+        session_id = data.get("session_id") or self._session_id
+        if session_id:
+            message["session_id"] = session_id
+
+        _LOGGER.debug(
+            "MCP response id=%s error=%s",
+            payload.get("id"),
+            response.get("error"),
+        )
         with contextlib.suppress(XiaozhiConnectionError):
-            await self._async_send_json({"type": MSG_TYPE_MCP, "payload": response})
+            await self._async_send_json(message)
 
     # ------------------------------------------------------------------
     # Request lifecycle

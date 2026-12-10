@@ -71,11 +71,20 @@ TOOLS: list[dict[str, Any]] = [
                 },
                 "target": {
                     "type": "object",
-                    "description": "Target with entity_id, area_id or device_id (string or list).",
+                    "description": "Target with entity_id, area_id or device_id.",
                     "properties": {
-                        "entity_id": {"description": "Entity ID(s) to control."},
-                        "area_id": {"description": "Area ID(s) to control."},
-                        "device_id": {"description": "Device ID(s) to control."},
+                        "entity_id": {
+                            "type": "string",
+                            "description": "Entity ID to control, e.g. light.kitchen.",
+                        },
+                        "area_id": {
+                            "type": "string",
+                            "description": "Area ID to control all devices in a room.",
+                        },
+                        "device_id": {
+                            "type": "string",
+                            "description": "Device ID to control.",
+                        },
                     },
                     "additionalProperties": True,
                 },

@@ -169,6 +169,38 @@ async def test_send_text_includes_session_id_when_known() -> None:
     assert ws.sent[0]["session_id"] == "session-123"
 
 
+class FakeMCPHandler:
+    """Returns a fixed MCP result for routing tests."""
+
+    async def handle_request(self, payload):
+        return {
+            "jsonrpc": "2.0",
+            "id": payload.get("id"),
+            "result": {"tools": []},
+        }
+
+
+async def test_mcp_response_includes_session_id() -> None:
+    """MCP replies must carry the outer session_id for cloud routing."""
+    client = _client()
+    ws = FakeWS()
+    client._ws = ws  # type: ignore[assignment]
+    client._connected = True
+    client._session_id = "session-abc"
+    client.set_mcp_handler(FakeMCPHandler())  # type: ignore[arg-type]
+
+    await client._async_handle_mcp(
+        {
+            "type": "mcp",
+            "payload": {"jsonrpc": "2.0", "id": 7, "method": "tools/list"},
+        }
+    )
+
+    assert ws.sent[0]["type"] == "mcp"
+    assert ws.sent[0]["session_id"] == "session-abc"
+    assert ws.sent[0]["payload"]["id"] == 7
+
+
 async def test_send_text_waits_then_fails_fast_when_configured() -> None:
     """Without a socket, text waits for reconnect then reports reconnecting."""
     client = _client()
