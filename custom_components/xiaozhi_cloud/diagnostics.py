@@ -49,6 +49,8 @@ async def async_get_config_entry_diagnostics(
         "skill_notify_enabled": runtime.skill_notify_enabled,
         "skill_system_enabled": runtime.skill_system_enabled,
         "skill_status_enabled": runtime.skill_status_enabled,
+        "skill_weather_enabled": runtime.skill_weather_enabled,
+        "skill_lunar_enabled": runtime.skill_lunar_enabled,
         "pipelines_pending": runtime.cache.pending_count,
         "pipelines_completed": runtime.cache.completed_count,
     }

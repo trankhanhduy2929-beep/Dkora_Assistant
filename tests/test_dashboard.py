@@ -18,6 +18,8 @@ def _entity_ids() -> dict[str, str]:
         "skill_camera": "switch.dkora_assistant_skill_camera",
         "skill_media": "switch.dkora_assistant_skill_media",
         "skill_climate": "switch.dkora_assistant_skill_climate",
+        "skill_weather": "switch.dkora_assistant_skill_weather",
+        "skill_lunar": "switch.dkora_assistant_skill_lunar_calendar",
         "skill_automations": "switch.dkora_assistant_skill_automations",
         "skill_timers": "switch.dkora_assistant_skill_timers",
         "skill_notify": "switch.dkora_assistant_skill_notify",
@@ -49,6 +51,8 @@ def test_dashboard_config_structure() -> None:
     assert "switch.dkora_assistant_skill_camera" in all_entities
     assert "switch.dkora_assistant_skill_media" in all_entities
     assert "switch.dkora_assistant_skill_climate" in all_entities
+    assert "switch.dkora_assistant_skill_weather" in all_entities
+    assert "switch.dkora_assistant_skill_lunar_calendar" in all_entities
     assert "switch.dkora_assistant_skill_automations" in all_entities
     assert "switch.dkora_assistant_skill_timers" in all_entities
     assert "switch.dkora_assistant_skill_notify" in all_entities

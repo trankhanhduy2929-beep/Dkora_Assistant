@@ -16,7 +16,7 @@
 - **Điều khiển theo tên/room**: nói “bật đèn nhà tắm” thay vì đọc entity_id. Integration tự tìm theo tên, alias, khu vực, kể cả không dấu (`den nha tam` khớp `switch.den_nha_tam`), và trả danh sách để hỏi lại nếu mơ hồ.
 - **Tả ảnh từ camera**: agent chụp snapshot từ camera HA (`homeassistant_describe_camera`) và mô tả người/vật/sự việc trong ảnh, kể cả hỏi cụ thể như “phòng khách có ai không?”.
 - **Thông báo qua loa bằng giọng Xiaozhi**: service `dkora_assistant.announce` nhờ agent đọc nguyên văn nội dung rồi phát audio TTS của Xiaozhi trên media_player. Có card “Thông báo loa” ngay trên panel.
-- **Skills bật/tắt được trên dashboard**: Smart Home, Camera, Media (phát nhạc/âm lượng), Climate (nhiệt độ máy lạnh), Automations & Scenes (chạy script, bật/tắt tự động hoá), Timers, Notify, System và Home Status (tổng quan đèn/khóa/cửa/máy lạnh/người trong nhà). Tắt skill nào thì agent không còn thấy tool của skill đó.
+- **Skills bật/tắt được trên dashboard**: Smart Home, Camera, Media (phát nhạc/âm lượng), Climate (nhiệt độ máy lạnh), Weather (thời tiết, dự báo), Lunar Calendar (âm lịch, can chi), Automations & Scenes (chạy script, bật/tắt tự động hoá), Timers, Notify, System và Home Status (tổng quan đèn/khóa/cửa/máy lạnh/người trong nhà). Tắt skill nào thì agent không còn thấy tool của skill đó.
 - **Kích hoạt OTA** bằng mã 6 số, giống thiết bị ESP32 thật.
 - **Tự kết nối lại**, tự gia hạn token qua OTA khi cloud từ chối token cũ.
 - **Cache theo pipeline**: một request Xiaozhi phục vụ cả ba tầng STT/Conversation/TTS, không gọi cloud hai lần.
@@ -110,10 +110,19 @@ Panel gồm:
 
 - **Chat** với agent Xiaozhi, giao diện bong bóng hội thoại, trạng thái đang xử lý và nút xoá hội thoại.
 - **Kết nối**: trạng thái cloud, session, TTS engine đang dùng cho chat text, phiên bản, nút kết nối lại.
-- **Skills & MCP**: bật/tắt từng nhóm năng lực (Smart Home, Camera, Media, Climate, Automations, Timers, Notify, System, Home Status). Tắt skill nào thì agent không còn thấy tool của skill đó.
+- **Skills & MCP**: bật/tắt từng nhóm năng lực (Smart Home, Camera, Media, Climate, Weather, Lunar Calendar, Automations, Timers, Notify, System, Home Status). Tắt skill nào thì agent không còn thấy tool của skill đó.
 - Giao diện responsive, tự theo light/dark theme của HA, có focus bàn phím và hỗ trợ reduced motion.
 
 Khi nâng cấp từ bản cũ, dashboard Lovelace tự tạo trước đây sẽ được **sao lưu** ra `config/dkora_dashboard_backup.json` rồi thay bằng panel mới ở cùng đường dẫn sidebar. File `docs/dkora-dashboard.yaml` chỉ còn là mẫu tham khảo.
+
+## Thời tiết và âm lịch
+
+Hai skill mới dùng trực tiếp dữ liệu trong Home Assistant:
+
+- **Weather** — hỏi “thời tiết hôm nay thế nào?”, “mai có mưa không?”, “dự báo 5 ngày tới”. Agent đọc weather entity đầu tiên (hoặc entity anh chỉ định) qua `homeassistant_get_weather`, kèm dự báo ngày/giờ nếu integration thời tiết hỗ trợ.
+- **Lunar Calendar** — hỏi “hôm nay âm lịch ngày mấy?”, “15/8 âm lịch là ngày dương nào?”, “Tết năm nay ngày nào?”. Agent dùng `homeassistant_lunar_date` và `homeassistant_lunar_to_solar`, trả về ngày âm, can chi năm/tháng/ngày và xử lý tháng nhuận.
+
+Âm lịch tính theo thuật toán Hồ Ngọc Đức, múi giờ UTC+7 (Việt Nam), hỗ trợ 1800–2199. Nếu nhà có nhiều weather entity, nói rõ tên (ví dụ `weather.nha`) để agent chọn đúng.
 
 ## Thông báo qua loa
 
@@ -152,7 +161,7 @@ Lưu ý:
 - **TTS không tổng hợp văn bản tuỳ ý.** Protocol cloud không có endpoint "đọc câu này"; audio TTS luôn gắn với một request STT+LLM. Vì vậy notification, automation `tts.speak` hay local intent không có audio Xiaozhi sẽ nhận một đoạn **im lặng ngắn** để pipeline không lỗi. Muốn đọc thông báo, dùng một TTS engine khác cho automation đó.
 - **Chat văn bản cần một TTS engine phụ** để đọc câu gõ tay. Google Translate miễn phí hoạt động tốt; Piper cũng được. Cách này thêm một chặng TTS + ASR nên chậm hơn nói trực tiếp vài giây.
 - **Một request hoạt động tại một thời điểm** trên mỗi entry. Câu nói mới sẽ abort câu trước (barge-in). Nếu có nhiều thiết bị Xiaozhi, thêm nhiều entry. Mỗi entry là một thiết bị ảo riêng.
-- **Agent có quyền gọi service HA qua MCP theo từng skill.** Mặc định bật Smart Home và Camera; các skill Media/Climate/Automations/Timers/Notify/System/Home Status cũng bật sẵn để agent dùng ngay — tắt bớt trên dashboard nếu không muốn cấp quyền đó. Một số service nguy hiểm bị chặn cứng (`homeassistant.restart/stop`, mọi service domain `hassio`), mọi lần gọi tool đều được ghi log. Việc tả ảnh cần model của agent hiểu được ảnh đính kèm trong tool result; nếu model chỉ xử lý văn bản, agent sẽ nói không xem được ảnh.
+- **Agent có quyền gọi service HA qua MCP theo từng skill.** Mặc định tất cả skill đều bật sẵn (Smart Home, Camera, Media, Climate, Weather, Lunar Calendar, Automations, Timers, Notify, System, Home Status) — tắt bớt trên panel nếu không muốn cấp quyền đó. Một số service nguy hiểm bị chặn cứng (`homeassistant.restart/stop`, mọi service domain `hassio`), mọi lần gọi tool đều được ghi log. Việc tả ảnh cần model của agent hiểu được ảnh đính kèm trong tool result; nếu model chỉ xử lý văn bản, agent sẽ nói không xem được ảnh.
 - **Phụ thuộc cloud**: mất mạng hoặc cloud đổi protocol thì pipeline thoại không chạy. Chat văn bản cũng cần cloud.
 - **Quyền riêng tư**: audio micro và nội dung hội thoại được gửi đến Xiaozhi Cloud. Đừng dùng nếu bạn không chấp nhận điều đó.
 

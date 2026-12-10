@@ -32,6 +32,8 @@ class XiaozhiRuntime:
     skill_notify_enabled: bool = True
     skill_system_enabled: bool = True
     skill_status_enabled: bool = True
+    skill_weather_enabled: bool = True
+    skill_lunar_enabled: bool = True
 
 
 type XiaozhiCloudConfigEntry = ConfigEntry[XiaozhiRuntime]

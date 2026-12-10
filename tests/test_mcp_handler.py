@@ -20,7 +20,13 @@ class FakeServices:
         self.calls: list[dict[str, Any]] = []
 
     async def async_call(
-        self, domain, service, service_data=None, target=None, blocking=False
+        self,
+        domain,
+        service,
+        service_data=None,
+        target=None,
+        blocking=False,
+        return_response=False,
     ):
         self.calls.append(
             {
@@ -29,8 +35,21 @@ class FakeServices:
                 "service_data": service_data,
                 "target": target,
                 "blocking": blocking,
+                "return_response": return_response,
             }
         )
+        if domain == "weather" and return_response:
+            return {
+                "weather.home": {
+                    "forecast": [
+                        {
+                            "datetime": "2026-12-10T00:00:00+07:00",
+                            "temperature": 30,
+                            "condition": "sunny",
+                        }
+                    ]
+                }
+            }
 
 
 class FakeStates:
@@ -566,3 +585,103 @@ async def test_list_light_includes_light_like_switch() -> None:
     assert "switch.den_nha_tam" in ids
     assert "light.bedroom" in ids
     assert "switch.coffee" not in ids
+
+
+async def test_weather_tool_current_and_forecast() -> None:
+    """The weather tool returns current conditions and a daily forecast."""
+    hass = _make_hass(
+        {
+            "weather.home": _fake_state(
+                "weather.home",
+                "sunny",
+                friendly_name="Thời tiết nhà",
+                temperature=30,
+                humidity=65,
+                wind_speed=5,
+            )
+        }
+    )
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 40,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_get_weather",
+                "arguments": {"entity_id": "weather.home", "forecast": "daily"},
+            },
+        }
+    )
+    payload = json.loads(response["result"]["content"][0]["text"])  # type: ignore[index]
+    assert payload["success"] is True
+    assert payload["current"]["temperature"] == 30
+    assert payload["current"]["humidity"] == 65
+    assert payload["forecast"][0]["temperature"] == 30
+
+
+async def test_lunar_tools() -> None:
+    """Lunar tools convert both directions and include Can-Chi."""
+    handler = MCPHandler(_make_hass())  # type: ignore[arg-type]
+
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 41,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_lunar_date",
+                "arguments": {"date": "2024-09-17"},
+            },
+        }
+    )
+    payload = json.loads(response["result"]["content"][0]["text"])  # type: ignore[index]
+    assert payload["lunar"]["day"] == 15
+    assert payload["lunar"]["month"] == 8
+    assert payload["can_chi"]["year"] == "Giáp Thìn"
+
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 42,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_lunar_to_solar",
+                "arguments": {"day": 15, "month": 8, "year": 2024},
+            },
+        }
+    )
+    payload = json.loads(response["result"]["content"][0]["text"])  # type: ignore[index]
+    assert payload["solar_date"] == "2024-09-17"
+
+
+async def test_weather_and_lunar_skills_can_be_disabled() -> None:
+    """Weather and lunar tools disappear when their skill is off."""
+    runtime = SimpleNamespace(
+        skill_home_enabled=True,
+        skill_camera_enabled=True,
+        skill_weather_enabled=False,
+        skill_lunar_enabled=False,
+    )
+    handler = MCPHandler(_make_hass(), runtime=runtime)  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {"jsonrpc": "2.0", "id": 43, "method": "tools/list"}
+    )
+    names = {tool["name"] for tool in response["result"]["tools"]}  # type: ignore[index]
+    assert "homeassistant_get_weather" not in names
+    assert "homeassistant_lunar_date" not in names
+    assert "homeassistant_lunar_to_solar" not in names
+
+    refusal = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 44,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_get_weather",
+                "arguments": {"entity_id": "weather.home"},
+            },
+        }
+    )
+    assert refusal["result"]["isError"] is True  # type: ignore[index]
+    assert "disabled" in refusal["result"]["content"][0]["text"]  # type: ignore[index]

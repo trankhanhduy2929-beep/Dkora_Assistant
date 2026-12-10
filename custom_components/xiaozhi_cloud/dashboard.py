@@ -105,6 +105,18 @@ def build_dashboard_config(
                 },
                 {
                     "entity": entity_ids.get(
+                        "skill_weather", "switch.dkora_assistant_skill_weather"
+                    ),
+                    "name": "Weather (thời tiết, dự báo)",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "skill_lunar", "switch.dkora_assistant_skill_lunar_calendar"
+                    ),
+                    "name": "Lunar Calendar (âm lịch, can chi)",
+                },
+                {
+                    "entity": entity_ids.get(
                         "skill_automations",
                         "switch.dkora_assistant_skill_automations",
                     ),
@@ -148,7 +160,7 @@ def build_dashboard_config(
                 "**Skills & MCP**\n"
                 "- **Smart Home**: agent gọi được service HA, bật/tắt/toggle thiết bị, xem trạng thái, liệt kê thiết bị và khu vực.\n"
                 "- **Camera**: agent chụp snapshot camera HA và mô tả ảnh khi được hỏi.\n"
-                "- **Media / Climate / Automations / Timers / Notify / System / Home Status**: phát nhạc, chỉnh máy lạnh, chạy scene/script, hẹn giờ, gửi thông báo, xem thông tin hệ thống và tổng quan ngôi nhà.\n"
+                "- **Media / Climate / Weather / Lunar Calendar / Automations / Timers / Notify / System / Home Status**: phát nhạc, chỉnh máy lạnh, xem thời tiết và dự báo, đổi âm lịch/can chi, chạy scene/script, hẹn giờ, gửi thông báo, xem thông tin hệ thống và tổng quan ngôi nhà.\n"
                 "Tắt một skill thì agent không còn thấy các tool thuộc skill đó. \n"
                 "**Chat text**: gõ chữ trong ô chat ở trên; integration sẽ đọc bằng Google TTS rồi gửi như giọng nói."
             ),
@@ -193,6 +205,8 @@ def _resolve_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
         "skill_camera": "switch.dkora_assistant_skill_camera",
         "skill_media": "switch.dkora_assistant_skill_media",
         "skill_climate": "switch.dkora_assistant_skill_climate",
+        "skill_weather": "switch.dkora_assistant_skill_weather",
+        "skill_lunar": "switch.dkora_assistant_skill_lunar_calendar",
         "skill_automations": "switch.dkora_assistant_skill_automations",
         "skill_timers": "switch.dkora_assistant_skill_timers",
         "skill_notify": "switch.dkora_assistant_skill_notify",
@@ -210,6 +224,8 @@ def _resolve_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
         "skill_camera": "skill_camera",
         "skill_media": "skill_media",
         "skill_climate": "skill_climate",
+        "skill_weather": "skill_weather",
+        "skill_lunar": "skill_lunar",
         "skill_automations": "skill_automations",
         "skill_timers": "skill_timers",
         "skill_notify": "skill_notify",
@@ -233,6 +249,8 @@ def _resolve_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
             ("skill_camera", "switch"),
             ("skill_media", "switch"),
             ("skill_climate", "switch"),
+            ("skill_weather", "switch"),
+            ("skill_lunar", "switch"),
             ("skill_automations", "switch"),
             ("skill_timers", "switch"),
             ("skill_notify", "switch"),

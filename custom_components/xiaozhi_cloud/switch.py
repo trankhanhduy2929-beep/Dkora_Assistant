@@ -34,6 +34,8 @@ async def async_setup_entry(
             XiaozhiSkillSwitch(runtime, skill="notify"),
             XiaozhiSkillSwitch(runtime, skill="system"),
             XiaozhiSkillSwitch(runtime, skill="status"),
+            XiaozhiSkillSwitch(runtime, skill="weather"),
+            XiaozhiSkillSwitch(runtime, skill="lunar"),
         ]
     )
 
@@ -94,6 +96,8 @@ _SKILL_METADATA: dict[str, tuple[str, str, str]] = {
     "notify": ("Skill Notify", "mdi:bell-outline", "skill_notify_enabled"),
     "system": ("Skill System", "mdi:cog-outline", "skill_system_enabled"),
     "status": ("Skill Home Status", "mdi:home-account", "skill_status_enabled"),
+    "weather": ("Skill Weather", "mdi:weather-partly-cloudy", "skill_weather_enabled"),
+    "lunar": ("Skill Lunar Calendar", "mdi:calendar-moon", "skill_lunar_enabled"),
 }
 
 

@@ -53,6 +53,10 @@ views:
             name: System (thông tin hệ thống)
           - entity: switch.dkora_assistant_skill_home_status
             name: Home Status (tổng quan ngôi nhà)
+          - entity: switch.dkora_assistant_skill_weather
+            name: Weather (thời tiết, dự báo)
+          - entity: switch.dkora_assistant_skill_lunar_calendar
+            name: Lunar Calendar (âm lịch, can chi)
           - entity: sensor.dkora_assistant_connection
             name: MCP đang hoạt động
 

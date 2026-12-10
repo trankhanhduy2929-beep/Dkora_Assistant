@@ -65,5 +65,7 @@ class XiaozhiConnectionSensor(XiaozhiBaseEntity, SensorEntity):
             "skill_notify_enabled": self.runtime.skill_notify_enabled,
             "skill_system_enabled": self.runtime.skill_system_enabled,
             "skill_status_enabled": self.runtime.skill_status_enabled,
+            "skill_weather_enabled": self.runtime.skill_weather_enabled,
+            "skill_lunar_enabled": self.runtime.skill_lunar_enabled,
             "version": VERSION,
         }

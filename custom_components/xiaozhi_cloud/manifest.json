@@ -18,5 +18,5 @@
   "loggers": [
     "custom_components.xiaozhi_cloud"
   ],
-  "version": "0.1.18"
+  "version": "0.1.19"
 }

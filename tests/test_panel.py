@@ -22,6 +22,8 @@ def _entity_ids() -> dict[str, str]:
         "skill_notify": "switch.dkora_assistant_skill_notify",
         "skill_system": "switch.dkora_assistant_skill_system",
         "skill_status": "switch.dkora_assistant_skill_home_status",
+        "skill_weather": "switch.dkora_assistant_skill_weather",
+        "skill_lunar": "switch.dkora_assistant_skill_lunar_calendar",
     }
 
 
@@ -45,7 +47,7 @@ def test_build_panel_config(monkeypatch) -> None:
     assert config["language"] == "vi"
     assert config["entry_id"] == "entry"
     assert config["media_players"] == []
-    assert len(config["skills"]) == 9
+    assert len(config["skills"]) == 11
     assert all(skill["entity_id"].startswith("switch.") for skill in config["skills"])
 
 
@@ -61,4 +63,4 @@ def test_panel_assets_exist() -> None:
 def test_skill_keys_unique() -> None:
     """Each skill has a unique key."""
     keys = [skill["key"] for skill in panel.SKILLS]
-    assert len(keys) == len(set(keys)) == 9
+    assert len(keys) == len(set(keys)) == 11

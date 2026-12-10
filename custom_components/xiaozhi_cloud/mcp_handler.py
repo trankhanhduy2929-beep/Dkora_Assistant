@@ -282,6 +282,69 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "homeassistant_get_weather",
+        "description": (
+            "Get current weather and optionally a forecast from a Home "
+            "Assistant weather entity. If entity_id is omitted, use the "
+            "first weather entity. Use for temperature, rain, wind, "
+            "humidity or forecast questions."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "entity_id": {
+                    "type": "string",
+                    "description": "Weather entity ID, e.g. weather.home.",
+                },
+                "forecast": {
+                    "type": "string",
+                    "enum": ["none", "daily", "hourly"],
+                    "description": "Forecast type; default none.",
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Forecast entries (default 7 daily / 12 hourly).",
+                },
+            },
+        },
+    },
+    {
+        "name": "homeassistant_lunar_date",
+        "description": (
+            "Convert a solar (Gregorian) date to the Vietnamese lunar "
+            "calendar, including Can-Chi year/month/day. Use for questions "
+            "like 'hôm nay âm lịch bao nhiêu?'. Date defaults to today in "
+            "the Home Assistant timezone."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string",
+                    "description": "Solar date YYYY-MM-DD or DD/MM/YYYY; default today.",
+                },
+            },
+        },
+    },
+    {
+        "name": "homeassistant_lunar_to_solar",
+        "description": (
+            "Convert a Vietnamese lunar date to the solar (Gregorian) date, "
+            "including leap-month support and Can-Chi. Use for questions "
+            "like '15/8 âm lịch là ngày dương nào?'."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "day": {"type": "integer", "description": "Lunar day 1-30."},
+                "month": {"type": "integer", "description": "Lunar month 1-12."},
+                "year": {"type": "integer", "description": "Lunar year, e.g. 2024."},
+                "leap": {"type": "boolean", "description": "True for a leap month."},
+            },
+            "required": ["day", "month", "year"],
+        },
+    },
+    {
         "name": "homeassistant_list_cameras",
         "description": (
             "List camera entities in Home Assistant with their friendly "
@@ -523,6 +586,9 @@ TOOL_SKILLS: dict[str, str] = {
     "homeassistant_get_states": "home",
     "homeassistant_list_entities": "home",
     "homeassistant_get_areas": "home",
+    "homeassistant_get_weather": "weather",
+    "homeassistant_lunar_date": "lunar",
+    "homeassistant_lunar_to_solar": "lunar",
     "homeassistant_list_cameras": "camera",
     "homeassistant_describe_camera": "camera",
     "homeassistant_media_play": "media",
@@ -734,6 +800,12 @@ class MCPHandler:
                 data = self._list_entities(arguments)
             elif name == "homeassistant_get_areas":
                 data = self._get_areas(arguments)
+            elif name == "homeassistant_get_weather":
+                data = await self._get_weather(arguments)
+            elif name == "homeassistant_lunar_date":
+                data = self._lunar_date(arguments)
+            elif name == "homeassistant_lunar_to_solar":
+                data = self._lunar_to_solar(arguments)
             elif name == "homeassistant_list_cameras":
                 data = self._list_cameras(arguments)
             elif name == "homeassistant_describe_camera":
@@ -1314,6 +1386,151 @@ class MCPHandler:
         result["query"] = query
         result["matched_name"] = target["name"]
         return result
+
+    async def _get_weather(self, args: dict[str, Any]) -> dict[str, Any]:
+        """Return current weather and an optional forecast."""
+        entity_id = str(args.get("entity_id") or "").strip()
+        if not entity_id:
+            entity_id = next(
+                (
+                    state.entity_id
+                    for state in self._hass.states.async_all()
+                    if state.entity_id.startswith("weather.")
+                ),
+                "",
+            )
+        if not entity_id:
+            return {"success": False, "reason": "no_weather_entity"}
+        if not entity_id.startswith("weather."):
+            raise ValueError("entity_id must be a weather entity")
+        state = self._hass.states.get(entity_id)
+        if state is None:
+            return {
+                "success": False,
+                "reason": "weather_entity_not_found",
+                "entity_id": entity_id,
+            }
+
+        attributes = state.attributes
+        current_keys = (
+            "temperature",
+            "apparent_temperature",
+            "dew_point",
+            "humidity",
+            "pressure",
+            "wind_speed",
+            "wind_bearing",
+            "wind_gust_speed",
+            "visibility",
+            "uv_index",
+            "cloud_coverage",
+            "precipitation_unit",
+            "temperature_unit",
+            "pressure_unit",
+            "wind_speed_unit",
+            "visibility_unit",
+        )
+        current = {
+            key: attributes.get(key)
+            for key in current_keys
+            if attributes.get(key) is not None
+        }
+
+        forecast_type = str(args.get("forecast") or "none").lower()
+        forecast: list[dict[str, Any]] = []
+        forecast_error: str | None = None
+        if forecast_type in ("daily", "hourly"):
+            try:
+                limit = int(
+                    args.get("limit") or (7 if forecast_type == "daily" else 12)
+                )
+            except (TypeError, ValueError):
+                limit = 7 if forecast_type == "daily" else 12
+            limit = max(1, min(limit, 24))
+            try:
+                response = await self._hass.services.async_call(
+                    "weather",
+                    "get_forecasts",
+                    {"type": forecast_type},
+                    target={"entity_id": entity_id},
+                    blocking=True,
+                    return_response=True,
+                )
+                payload = (response or {}).get(entity_id, {})
+                forecast = list(payload.get("forecast") or [])[:limit]
+            except Exception as err:
+                forecast_error = str(err)
+
+        result: dict[str, Any] = {
+            "success": True,
+            "entity_id": entity_id,
+            "name": attributes.get("friendly_name") or entity_id,
+            "state": state.state,
+            "current": current,
+            "forecast_type": forecast_type,
+            "forecast": forecast,
+        }
+        if forecast_error:
+            result["forecast_error"] = forecast_error
+        return result
+
+    def _lunar_date(self, args: dict[str, Any]) -> dict[str, Any]:
+        """Convert a solar date (default today) to the Vietnamese lunar date."""
+        from datetime import datetime
+
+        from homeassistant.util import dt as dt_util
+
+        from .lunar import solar_info
+
+        raw = str(args.get("date") or "").strip()
+        if raw:
+            parsed = None
+            for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+                try:
+                    parsed = datetime.strptime(raw, fmt).date()
+                    break
+                except ValueError:
+                    continue
+            if parsed is None:
+                raise ValueError("date must be YYYY-MM-DD or DD/MM/YYYY")
+        else:
+            parsed = dt_util.now().date()
+
+        if not 1800 <= parsed.year <= 2199:
+            raise ValueError("date year must be between 1800 and 2199")
+        try:
+            return {
+                "success": True,
+                **solar_info(parsed.day, parsed.month, parsed.year),
+            }
+        except ValueError as err:
+            return {"success": False, "reason": "invalid_date", "error": str(err)}
+
+    def _lunar_to_solar(self, args: dict[str, Any]) -> dict[str, Any]:
+        """Convert a Vietnamese lunar date to a solar date."""
+        from .lunar import lunar_info
+
+        try:
+            day = int(args.get("day"))
+            month = int(args.get("month"))
+            year = int(args.get("year"))
+        except (TypeError, ValueError) as err:
+            raise ValueError("day, month and year are required integers") from err
+        leap = bool(args.get("leap", False))
+        if not 1 <= day <= 30:
+            raise ValueError("day must be between 1 and 30")
+        if not 1 <= month <= 12:
+            raise ValueError("month must be between 1 and 12")
+        if not 1800 <= year <= 2199:
+            raise ValueError("year must be between 1800 and 2199")
+        info = lunar_info(day, month, year, leap)
+        if info is None:
+            return {
+                "success": False,
+                "reason": "invalid_lunar_date",
+                "lunar": {"day": day, "month": month, "year": year, "leap": leap},
+            }
+        return {"success": True, **info}
 
     def _get_states(self, args: dict[str, Any]) -> dict[str, Any]:
         """Return current states for the requested entities."""

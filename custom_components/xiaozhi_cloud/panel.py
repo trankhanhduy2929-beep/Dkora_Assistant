@@ -84,6 +84,18 @@ SKILLS: list[dict[str, str]] = [
         "icon": "mdi:home-account",
         "description": "Tổng quan đèn, khoá, người",
     },
+    {
+        "key": "weather",
+        "name": "Weather",
+        "icon": "mdi:weather-partly-cloudy",
+        "description": "Thời tiết hiện tại và dự báo",
+    },
+    {
+        "key": "lunar",
+        "name": "Lunar Calendar",
+        "icon": "mdi:calendar-moon",
+        "description": "Âm lịch, can chi, đổi ngày",
+    },
 ]
 
 

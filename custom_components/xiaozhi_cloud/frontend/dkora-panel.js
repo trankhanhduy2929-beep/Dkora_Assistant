@@ -31,6 +31,8 @@ const FALLBACK_SKILLS = [
   { key: "notify", name: "Notify", icon: "mdi:bell-outline", description: "Gửi thông báo vào HA", entity_id: "switch.dkora_assistant_skill_notify" },
   { key: "system", name: "System", icon: "mdi:cog-outline", description: "Thông tin hệ thống HA", entity_id: "switch.dkora_assistant_skill_system" },
   { key: "status", name: "Home Status", icon: "mdi:home-account", description: "Tổng quan đèn, khoá, người", entity_id: "switch.dkora_assistant_skill_home_status" },
+  { key: "weather", name: "Weather", icon: "mdi:weather-partly-cloudy", description: "Thời tiết hiện tại và dự báo", entity_id: "switch.dkora_assistant_skill_weather" },
+  { key: "lunar", name: "Lunar Calendar", icon: "mdi:calendar-moon", description: "Âm lịch, can chi, đổi ngày", entity_id: "switch.dkora_assistant_skill_lunar_calendar" },
 ];
 
 function findSpeech(value, depth = 0) {
