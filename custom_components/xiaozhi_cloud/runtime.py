@@ -1,0 +1,26 @@
+"""Runtime data shared by Xiaozhi Cloud platforms."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+
+from .client import XiaozhiClient
+from .models import PipelineCache, XiaozhiConfig
+
+
+@dataclass(slots=True)
+class XiaozhiRuntime:
+    """Objects shared by the conversation, STT and TTS platforms."""
+
+    entry: ConfigEntry
+    config: XiaozhiConfig
+    client: XiaozhiClient
+    cache: PipelineCache
+    ffmpeg_available: bool
+    options_snapshot: dict[str, Any]
+
+
+type XiaozhiCloudConfigEntry = ConfigEntry[XiaozhiRuntime]

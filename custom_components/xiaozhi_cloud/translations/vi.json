@@ -1,0 +1,66 @@
+{
+  "config": {
+    "flow_title": "Xiaozhi Cloud",
+    "step": {
+      "user": {
+        "title": "Xiaozhi Cloud",
+        "description": "Kết nối Home Assistant với một agent trên xiaozhi.me. Integration sẽ đóng vai một thiết bị Xiaozhi ảo và dùng cloud cho STT, LLM và TTS.",
+        "menu_options": {
+          "activate": "Kích hoạt bằng mã 6 số",
+          "manual": "Nâng cao: dùng token có sẵn"
+        }
+      },
+      "activate": {
+        "title": "Kích hoạt Xiaozhi Cloud",
+        "description": "Tạo danh tính thiết bị và xin mã kích hoạt từ xiaozhi.me.\n\nLỗi: {error}"
+      },
+      "activation_failed": {
+        "title": "Chưa kích hoạt được",
+        "description": "Không kích hoạt được thiết bị.\n\nMã: **{code}**\n\nLỗi: {error}\n\nKiểm tra mã còn hiệu lực trên {portal}, rồi thử lại."
+      },
+      "manual": {
+        "title": "Kết nối thủ công",
+        "description": "Dùng WebSocket URL và token có sẵn. Device ID phải có dạng MAC, ví dụ `02:11:22:33:44:55`."
+      }
+    },
+    "progress": {
+      "waiting_for_activation": "Đang chờ thêm thiết bị trên xiaozhi.me.\n\nNhập mã **{code}** trong console Xiaozhi tại {portal}. Cửa sổ này tự kiểm tra lại."
+    },
+    "error": {
+      "cannot_connect": "Không kết nối được cloud Xiaozhi. Kiểm tra mạng rồi thử lại.",
+      "invalid_url": "URL phải bắt đầu bằng ws:// hoặc wss://.",
+      "invalid_device_id": "Device ID phải có dạng MAC, ví dụ 02:11:22:33:44:55.",
+      "required": "Trường này là bắt buộc.",
+      "ffmpeg_not_found": "Không tìm thấy FFmpeg tại đường dẫn này.",
+      "unknown": "Lỗi không xác định. Xem log Home Assistant."
+    },
+    "abort": {
+      "already_configured": "Thiết bị Xiaozhi này đã được cấu hình.",
+      "cannot_connect": "Không kết nối được cloud Xiaozhi.",
+      "reauth_successful": "Xác thực lại thành công."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Tuỳ chọn Xiaozhi Cloud",
+        "description": "Chỉnh timeout và chuyển đổi âm thanh. Để trống ngôn ngữ để dùng ngôn ngữ của Home Assistant.",
+        "data": {
+          "response_timeout": "Timeout phản hồi (giây)",
+          "pipeline_timeout": "Timeout pipeline thoại (giây)",
+          "ffmpeg_path": "Đường dẫn FFmpeg",
+          "language": "Ghi đè ngôn ngữ"
+        },
+        "data_description": {
+          "response_timeout": "Thời gian chờ tối đa cho chat văn bản.",
+          "pipeline_timeout": "Thời gian chờ tối đa cho LLM và audio TTS sau khi nhận dạng xong.",
+          "ffmpeg_path": "Thường là `ffmpeg`. Dùng đường dẫn tuyệt đối nếu FFmpeg không có trên PATH.",
+          "language": "Ví dụ `vi`, `vi-VN` hoặc `en-US`. Để trống dùng ngôn ngữ Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "ffmpeg_not_found": "Không tìm thấy FFmpeg tại đường dẫn này."
+    }
+  }
+}

@@ -1,0 +1,169 @@
+# Xiaozhi Cloud cho Home Assistant
+
+[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=trankhanhduy2929-beep&repository=xiaozhi_cloud&category=integration)
+
+Đưa **Xiaozhi Cloud (xiaozhi.me)** vào Home Assistant Assist thành một trợ lý thoại: STT → LLM → TTS trong một phiên WebSocket duy nhất. Không cần Whisper, Piper hay một LLM riêng.
+
+> Đây là custom integration (HACS), không phải add-on. Chạy trực tiếp trong Home Assistant, không cần quyền Supervisor.
+
+## Tính năng
+
+- **STT + LLM + TTS của Xiaozhi** dùng làm conversation agent trong Assist.
+- **Voice pipeline ba tầng**: nói → Xiaozhi nhận dạng → LLM trả lời → Xiaozhi đọc → loa phát.
+- **Chat văn bản** trong Assist cũng dùng Xiaozhi LLM.
+- **Kích hoạt OTA** bằng mã 6 số, giống thiết bị ESP32 thật.
+- **Tự kết nối lại**, tự gia hạn token qua OTA khi cloud từ chối token cũ.
+- **Cache theo pipeline**: một request Xiaozhi phục vụ cả ba tầng STT/Conversation/TTS, không gọi cloud hai lần.
+- **Chuyển Opus ↔ PCM bằng FFmpeg**, không cần thư viện native Opus.
+- Cấu hình hoàn toàn qua UI, có chẩn đoán (Diagnostics) và log debug.
+
+## Cách hoạt động
+
+```
+Bạn nói (Voice PE / ESP32 satellite / app HA)
+        │  PCM 16 kHz
+        ▼
+Xiaozhi Cloud STT  ──WebSocket──▶  Xiaozhi Cloud
+        │  trả transcript ngay          │
+        ▼                               │ STT + LLM + TTS
+Xiaozhi Cloud Conversation              │
+        │  chờ kết quả LLM              │
+        ▼                               │
+Xiaozhi Cloud TTS  ◀──audio Opus 24 kHz─┘
+        │  Opus → WAV
+        ▼
+Loa phát câu trả lời
+```
+
+Home Assistant gọi ba tầng pipeline bằng ba entity riêng nhưng không truyền cùng một request ID. Integration ghép ba tầng bằng nội dung văn bản và một cache FIFO có TTL. Vì vậy **phải chọn cả ba entity Xiaozhi Cloud** trong cùng một pipeline.
+
+## Yêu cầu
+
+- Home Assistant **2025.7** trở lên. Đã kiểm thử trên **2026.11.0** với cloud thật; phần config entry có xử lý khác biệt giữa 2025.7 và 2026.11 nhưng chưa chạy thử trên 2025.7.
+- **FFmpeg** trên PATH. HA OS/Supervised và image HA Container chính thức đã có sẵn. Nếu chạy HA Core trên máy khác, cài FFmpeg và kiểm tra `ffmpeg -version`.
+- Tài khoản [xiaozhi.me](https://xiaozhi.me) và một **agent** đã tạo trong console.
+- Kết nối Internet. Âm thanh và văn bản được gửi lên Xiaozhi Cloud.
+
+## Cài đặt
+
+### HACS (khuyến nghị)
+
+1. HACS → menu ba chấm → **Custom repositories**.
+2. Thêm URL `https://github.com/trankhanhduy2929-beep/xiaozhi_cloud`, category **Integration**.
+3. Tìm **Xiaozhi Cloud** → **Download**.
+4. Khởi động lại Home Assistant.
+
+### Thủ công
+
+Copy thư mục `custom_components/xiaozhi_cloud` vào `config/custom_components/` rồi khởi động lại Home Assistant.
+
+## Kích hoạt
+
+1. **Settings → Devices & services → Add integration → Xiaozhi Cloud**.
+2. Chọn **Activate with a 6-digit code**.
+3. Home Assistant hiện mã 6 số và tự chờ.
+4. Trên [xiaozhi.me](https://xiaozhi.me), vào **Console**, chọn agent, bấm **Add device**, nhập mã 6 số.
+5. Home Assistant tự phát hiện thiết bị đã được thêm, kiểm tra WebSocket rồi tạo entry.
+
+Mã có hiệu lực khoảng 5 phút. Nếu hết hạn, bấm retry để lấy mã mới.
+
+Khi xoá entry trong Home Assistant, thiết bị ảo vẫn nằm trong console xiaozhi.me. Vào console và xoá thiết bị tương ứng nếu không dùng nữa; nếu không, lần cài lại sẽ tạo một thiết bị mới.
+
+### Kết nối thủ công
+
+Nếu đã có WebSocket URL + token (ví dụ lấy từ app hoặc server khác), chọn **Advanced: use an existing token**. Device ID phải có dạng MAC, ví dụ `02:11:22:33:44:55`.
+
+## Cấu hình Assist pipeline
+
+1. **Settings → Voice assistants → Add assistant** (hoặc sửa pipeline đang dùng).
+2. Chọn:
+   - **Speech-to-text**: `Xiaozhi Cloud Speech-to-text`
+   - **Conversation agent**: `Xiaozhi Cloud`
+   - **Text-to-speech**: `Xiaozhi Cloud Text-to-speech`
+3. Ngôn ngữ: chọn ngôn ngữ agent Xiaozhi của bạn đang dùng (ví dụ `vi`, `vi-VN`).
+4. **Tắt "Prefer local intents"** nếu muốn mọi câu nói đều đi qua Xiaozhi. Nếu bật, HA sẽ xử lý các intent cục bộ (bật đèn, ...) trước. Không có audio Xiaozhi cho phần trả lời đó, nên TTS trả im lặng.
+5. Lưu và thử bằng Voice PE, ESP32 satellite hoặc micro của app HA.
+
+### Chat văn bản
+
+Mở Assist, chọn conversation agent **Xiaozhi Cloud**, gõ câu hỏi. Không cần micro.
+
+## Tuỳ chọn
+
+**Settings → Devices & services → Xiaozhi Cloud → Configure**
+
+| Tuỳ chọn | Mặc định | Ý nghĩa |
+|---|---|---|
+| Response timeout | 45 s | Chờ tối đa cho chat văn bản. |
+| Voice pipeline timeout | 60 s | Chờ LLM + audio sau khi có transcript. |
+| FFmpeg path | `ffmpeg` | Đường dẫn FFmpeg nếu không có trên PATH. |
+| Language override | trống | Ghi đè ngôn ngữ gửi lên cloud. Trống = dùng ngôn ngữ HA. |
+
+## Giới hạn của phiên bản 0.1
+
+- **TTS không tổng hợp văn bản tuỳ ý.** Protocol cloud không có endpoint "đọc câu này"; audio TTS luôn gắn với một request STT+LLM. Vì vậy notification, automation `tts.speak` hay local intent không có audio Xiaozhi sẽ nhận một đoạn **im lặng ngắn** để pipeline không lỗi. Muốn đọc thông báo, dùng một TTS engine khác cho automation đó.
+- **Một request hoạt động tại một thời điểm** trên mỗi entry. Câu nói mới sẽ abort câu trước (barge-in). Nếu có nhiều thiết bị Xiaozhi, thêm nhiều entry. Mỗi entry là một thiết bị ảo riêng.
+- **Chưa có MCP điều khiển thiết bị HA** qua kênh thiết bị. Agent Xiaozhi vẫn có thể dùng tool/MCP cấu hình trên xiaozhi.me. Nếu cần Xiaozhi điều khiển entity HA trực tiếp qua integration này, đó là hạng mục cho phiên bản sau.
+- **Phụ thuộc cloud**: mất mạng hoặc cloud đổi protocol thì pipeline thoại không chạy. Chat văn bản cũng cần cloud.
+- **Quyền riêng tư**: audio micro và nội dung hội thoại được gửi đến Xiaozhi Cloud. Đừng dùng nếu bạn không chấp nhận điều đó.
+
+## Troubleshooting
+
+### Không thấy mã kích hoạt
+- Kiểm tra log `custom_components.xiaozhi_cloud`.
+- Thử tắt/bật lại integration. Nếu cloud đổi endpoint, cập nhật integration.
+- Chắc chắn HA truy cập được `api.tenclass.net`.
+
+### Entry báo "Retrying setup" / Unavailable
+- Kiểm tra Internet và trạng thái cloud.
+- Xem Diagnostics: **Settings → Devices & services → Xiaozhi Cloud → Download diagnostics**. Token đã được che.
+- Nếu token hết hạn, integration tự gọi OTA để lấy token mới. Nếu thiết bị bị xoá khỏi xiaozhi.me, cần xoá entry và kích hoạt lại.
+
+### Có transcript nhưng không có câu trả lời
+- Tăng **Voice pipeline timeout**.
+- Kiểm tra agent Xiaozhi còn hoạt động và LLM còn quota.
+- Bật debug log:
+
+```yaml
+logger:
+  logs:
+    custom_components.xiaozhi_cloud: debug
+```
+
+### Không có tiếng
+- Kiểm tra `ffmpeg -version` trong môi trường HA.
+- Chọn đủ **cả ba** entity Xiaozhi Cloud trong pipeline.
+- Tắt **Prefer local intents**.
+- Xem log TTS: integration trả im lặng khi không tìm thấy audio khớp.
+
+### Pipeline báo "tts-not-supported"
+- Ngôn ngữ pipeline không nằm trong danh sách hỗ trợ. Chọn ngôn ngữ cơ bản (`vi`, `en`, ...) hoặc đặt Language override trong options.
+
+## Phát triển và kiểm thử
+
+```bash
+# Kiểm tra cú pháp
+python -m compileall custom_components/xiaozhi_cloud
+
+# Unit test
+python -m pytest tests -q
+
+# Thử trực tiếp với cloud bằng thiết bị ảo (cần ffmpeg + aiohttp)
+python scripts/cloud_probe.py --text "你好"
+
+# Smoke test trong một instance Home Assistant thật (cần token thiết bị)
+python scripts/ha_smoke.py --device-id ... --client-id ... --token ...
+```
+
+Script `scripts/cloud_probe.py` in ra OTA response, chạy hello, gửi text, lưu WAV và transcript. Script dùng đúng các module của integration, nên vẫn kiểm tra được khi cloud đổi protocol.
+
+## Ghi công
+
+- Protocol WebSocket/OTA tham khảo tài liệu [78/xiaozhi-esp32](https://github.com/78/xiaozhi-esp32).
+- Cách đóng gói OGG/Opus và ý tưởng cache pipeline tham khảo [AleksSem/xiaozhi-assistant](https://github.com/AleksSem/xiaozhi-assistant) (Apache-2.0). Mã trong repo này được viết lại cho kiến trúc và hành vi riêng.
+- FFmpeg cho chuyển đổi audio.
+
+## Giấy phép
+
+Apache License 2.0. Xem [LICENSE](LICENSE).

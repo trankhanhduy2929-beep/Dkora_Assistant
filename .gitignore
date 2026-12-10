@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# Home Assistant test artifacts
+config/
+.storage/
+*.log
+tests/fixtures/audio/*.pcm
+scripts/.probe_device.json
+dist/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

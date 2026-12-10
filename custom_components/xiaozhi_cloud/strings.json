@@ -1,0 +1,66 @@
+{
+  "config": {
+    "flow_title": "Xiaozhi Cloud",
+    "step": {
+      "user": {
+        "title": "Xiaozhi Cloud",
+        "description": "Connect Home Assistant to an agent on xiaozhi.me. The integration becomes a virtual Xiaozhi device and uses the cloud for speech-to-text, the LLM and text-to-speech.",
+        "menu_options": {
+          "activate": "Activate with a 6-digit code",
+          "manual": "Advanced: use an existing token"
+        }
+      },
+      "activate": {
+        "title": "Activate Xiaozhi Cloud",
+        "description": "Create a device identity and request an activation code from xiaozhi.me.\n\nError: {error}"
+      },
+      "activation_failed": {
+        "title": "Activation not completed",
+        "description": "The device could not be activated.\n\nCode: **{code}**\n\nError: {error}\n\nCheck that the code is still valid on {portal}, then retry."
+      },
+      "manual": {
+        "title": "Manual connection",
+        "description": "Use a WebSocket URL and token that you already obtained. Device ID must look like a MAC address, for example `02:11:22:33:44:55`."
+      }
+    },
+    "progress": {
+      "waiting_for_activation": "Waiting for the device to be added on xiaozhi.me.\n\nEnter code **{code}** in the Xiaozhi console at {portal}. This window checks automatically."
+    },
+    "error": {
+      "cannot_connect": "Could not reach the Xiaozhi cloud. Check the network and try again.",
+      "invalid_url": "The URL must start with ws:// or wss://.",
+      "invalid_device_id": "Device ID must look like a MAC address, for example 02:11:22:33:44:55.",
+      "required": "This field is required.",
+      "ffmpeg_not_found": "FFmpeg was not found at this path.",
+      "unknown": "Unexpected error. Check the Home Assistant log."
+    },
+    "abort": {
+      "already_configured": "This Xiaozhi device is already configured.",
+      "cannot_connect": "Could not connect to the Xiaozhi cloud.",
+      "reauth_successful": "Reauthentication was successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Xiaozhi Cloud options",
+        "description": "Tune timeouts and audio conversion. Leave the language empty to use the Home Assistant language.",
+        "data": {
+          "response_timeout": "Response timeout (seconds)",
+          "pipeline_timeout": "Voice pipeline timeout (seconds)",
+          "ffmpeg_path": "FFmpeg path",
+          "language": "Language override"
+        },
+        "data_description": {
+          "response_timeout": "Maximum wait for a typed chat response.",
+          "pipeline_timeout": "Maximum wait for the LLM and TTS audio after speech recognition.",
+          "ffmpeg_path": "Usually `ffmpeg`. Use an absolute path if FFmpeg is not on PATH.",
+          "language": "For example `vi`, `vi-VN` or `en-US`. Empty means use the Home Assistant language."
+        }
+      }
+    },
+    "error": {
+      "ffmpeg_not_found": "FFmpeg was not found at this path."
+    }
+  }
+}
