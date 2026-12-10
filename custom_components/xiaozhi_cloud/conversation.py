@@ -20,11 +20,12 @@ from homeassistant.components.conversation import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import intent
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .audio import AudioError, decode_audio_to_pcm16, pcm_to_opus_frames
 from .const import STT_TIMEOUT, VOICE_ONLY_ERROR
-from .entity import XiaozhiBaseEntity
+from .entity import XiaozhiBaseEntity, connection_signal
 from .exceptions import XiaozhiConnectionError, XiaozhiError, XiaozhiRequestError
 from .models import RequestMode, XiaozhiRequest
 from .runtime import XiaozhiRuntime
@@ -234,7 +235,20 @@ class XiaozhiConversationEntity(XiaozhiBaseEntity, ConversationEntity):
         if not getattr(self.runtime, "text_bridge_enabled", True):
             _LOGGER.debug("Typed-text voice bridge is disabled by the switch")
             return None
-        if not getattr(self.runtime, "text_tts_engine", None):
+        engine = getattr(self.runtime, "text_tts_engine", None)
+        if not engine:
+            # TTS entities from other integrations may load after this one.
+            from .text_bridge import resolve_text_tts_engine
+
+            engine = resolve_text_tts_engine(self.hass, None)
+            if engine:
+                self.runtime.text_tts_engine = engine
+                _LOGGER.info("Auto-detected text TTS engine: %s", engine)
+                async_dispatcher_send(
+                    self.hass,
+                    connection_signal(self.runtime.entry.entry_id),
+                )
+        if not engine:
             _LOGGER.debug("No secondary TTS engine configured for text chat")
             return None
         if not getattr(self.runtime, "ffmpeg_available", False):

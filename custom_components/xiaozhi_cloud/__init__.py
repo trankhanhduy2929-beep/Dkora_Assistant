@@ -5,12 +5,7 @@ from __future__ import annotations
 import logging
 
 from awesomeversion import AwesomeVersion
-from homeassistant.const import (
-    EVENT_HOMEASSISTANT_STARTED,
-    STATE_UNAVAILABLE,
-    STATE_UNKNOWN,
-    Platform,
-)
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
@@ -33,7 +28,6 @@ from .const import (
     DEFAULT_OTA_URL,
     DEFAULT_PIPELINE_TIMEOUT,
     DEFAULT_RESPONSE_TIMEOUT,
-    DOMAIN,
     MAX_PIPELINE_TIMEOUT,
     MAX_RESPONSE_TIMEOUT,
     MIN_PIPELINE_TIMEOUT,
@@ -45,6 +39,7 @@ from .exceptions import XiaozhiError
 from .mcp_handler import MCPHandler
 from .models import PipelineCache, XiaozhiConfig
 from .runtime import XiaozhiCloudConfigEntry, XiaozhiRuntime
+from .text_bridge import resolve_text_tts_engine
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -104,17 +99,16 @@ async def async_setup_entry(
             ffmpeg_path,
         )
 
-    text_tts_engine = _resolve_text_tts_engine(hass, options.get(CONF_TEXT_TTS_ENGINE))
+    text_tts_engine = resolve_text_tts_engine(hass, options.get(CONF_TEXT_TTS_ENGINE))
     if text_tts_engine:
         _LOGGER.info(
             "Typed text will be spoken with %s before reaching Xiaozhi",
             text_tts_engine,
         )
     else:
-        _LOGGER.warning(
-            "No secondary TTS engine found. Typed text will use the limited "
-            "Xiaozhi text mode; configure one in the integration options to "
-            "enable full text chat."
+        _LOGGER.debug(
+            "No secondary TTS engine found yet; it will be auto-detected "
+            "when the first typed message arrives"
         )
 
     def _connection_changed() -> None:
@@ -170,6 +164,11 @@ async def async_setup_entry(
         await client.async_disconnect()
         raise
 
+    # Older installs created Assist pipelines pointing at the previous
+    # xiaozhi_cloud entity IDs. Move them to the current entity IDs when the
+    # old entities no longer exist.
+    await _async_migrate_pipelines(hass, entry.entry_id)
+
     # Create the sidebar dashboard once Lovelace is available. If Lovelace
     # loads after this entry (early startup), retry once HA has started.
     if not await async_ensure_dashboard(hass, entry.entry_id):
@@ -223,59 +222,62 @@ def _int_option(
     return max(minimum, min(maximum, parsed))
 
 
-def _resolve_text_tts_engine(
-    hass: HomeAssistant,
-    configured: object,
-) -> str | None:
-    """Pick the TTS engine used to turn typed text into voice input.
+async def _async_migrate_pipelines(hass: HomeAssistant, entry_id: str) -> None:
+    """Repoint Assist pipelines that still use the pre-rename entity IDs."""
+    if "assist_pipeline" not in hass.config.components:
+        return
 
-    Prefers the user's configured engine, then Google Vietnamese, then any
-    Google engine, then the HA default, then any available TTS entity. The
-    Xiaozhi TTS entity is excluded to avoid a feedback loop.
-    """
-    configured_id = str(configured or "").strip()
-    if configured_id and not configured_id.startswith("tts."):
-        configured_id = f"tts.{configured_id}"
-
-    from homeassistant.helpers import entity_registry as er
-
-    registry = er.async_get(hass)
-    candidates: list[str] = []
-    for state in hass.states.async_all():
-        if not state.entity_id.startswith("tts."):
-            continue
-        if state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            continue
-        entry = registry.async_get(state.entity_id)
-        if entry is not None and entry.platform == DOMAIN:
-            # Never use our own TTS entity as the input bridge (feedback loop).
-            continue
-        candidates.append(state.entity_id)
-
-    if configured_id and configured_id in candidates:
-        return configured_id
-
-    for entity_id in candidates:
-        if entity_id == "tts.google_vi_com":
-            return entity_id
-    for entity_id in candidates:
-        if "google" in entity_id and "vi" in entity_id:
-            return entity_id
-    for entity_id in candidates:
-        if "google" in entity_id:
-            return entity_id
-
-    default_engine = None
     try:
-        from homeassistant.components import tts as tts_component
+        from homeassistant.components import assist_pipeline
 
-        default_engine = tts_component.async_default_engine(hass)
+        from .dashboard import _resolve_entity_ids
     except Exception:
-        default_engine = None
-    if default_engine in candidates:
-        return default_engine
+        return
 
-    return candidates[0] if candidates else None
+    try:
+        pipelines = assist_pipeline.async_get_pipelines(hass)
+    except Exception:
+        return
+
+    new_ids = _resolve_entity_ids(hass, entry_id)
+    candidates = {
+        "conversation_engine": (
+            "conversation.xiaozhi_cloud",
+            new_ids.get("conversation"),
+        ),
+        "stt_engine": (
+            "stt.xiaozhi_cloud_speech_to_text",
+            new_ids.get("stt"),
+        ),
+        "tts_engine": (
+            "tts.xiaozhi_cloud_text_to_speech",
+            new_ids.get("tts"),
+        ),
+    }
+
+    for pipeline in pipelines:
+        updates: dict[str, str] = {}
+        for field, (old_id, new_id) in candidates.items():
+            if not new_id:
+                continue
+            if getattr(pipeline, field, None) != old_id:
+                continue
+            if hass.states.get(old_id) is not None:
+                continue
+            updates[field] = new_id
+        if not updates:
+            continue
+        try:
+            await assist_pipeline.async_update_pipeline(hass, pipeline, **updates)
+            _LOGGER.info(
+                "Migrated Assist pipeline %r to Dkora Assistant entities: %s",
+                pipeline.name,
+                updates,
+            )
+        except Exception:
+            _LOGGER.warning(
+                "Could not migrate Assist pipeline %r", pipeline.name, exc_info=True
+            )
 
 
 async def _async_entry_updated(

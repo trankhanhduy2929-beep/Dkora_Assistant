@@ -41,7 +41,6 @@ from .const import (
     USER_AGENT,
     VERSION,
     VOICE_ONLY_ERROR,
-    WS_HEARTBEAT,
 )
 from .exceptions import (
     XiaozhiAuthError,
@@ -223,7 +222,10 @@ class XiaozhiClient:
                 ws = await self._session.ws_connect(
                     self._config.server_url,
                     headers=headers,
-                    heartbeat=WS_HEARTBEAT,
+                    # The cloud does not reliably answer WebSocket pings;
+                    # aiohttp heartbeat caused 1006 closures. Rely on the
+                    # server close/reconnect path instead.
+                    heartbeat=None,
                     autoping=True,
                     compress=0,
                     max_msg_size=0,
