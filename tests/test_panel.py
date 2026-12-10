@@ -64,3 +64,14 @@ def test_skill_keys_unique() -> None:
     """Each skill has a unique key."""
     keys = [skill["key"] for skill in panel.SKILLS]
     assert len(keys) == len(set(keys)) == 11
+
+
+def test_panel_has_dkore_ecosystem_footer() -> None:
+    """The panel ends with a safe link to the DKore ecosystem."""
+    content = (panel.FRONTEND_DIR / "dkora-panel.js").read_text()
+    assert "https://dkore.vndns.io.vn/" in content
+    assert 'target="_blank"' in content
+    assert 'rel="noopener noreferrer"' in content
+    assert "Hệ sinh thái DKore" in content
+    assert "prefers-reduced-motion" in content
+    assert "eco-orbit" in content

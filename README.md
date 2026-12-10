@@ -111,7 +111,9 @@ Panel gồm:
 - **Chat** với agent Xiaozhi, giao diện bong bóng hội thoại, trạng thái đang xử lý và nút xoá hội thoại.
 - **Kết nối**: trạng thái cloud, session, TTS engine đang dùng cho chat text, phiên bản, nút kết nối lại.
 - **Skills & MCP**: bật/tắt từng nhóm năng lực (Smart Home, Camera, Media, Climate, Weather, Lunar Calendar, Automations, Timers, Notify, System, Home Status). Tắt skill nào thì agent không còn thấy tool của skill đó.
-- Giao diện responsive, tự theo light/dark theme của HA, có focus bàn phím và hỗ trợ reduced motion.
+- **Thông báo loa**: chọn media player, nhập nội dung và phát bằng giọng Xiaozhi.
+- **Hệ sinh thái DKore**: banner cuối panel giới thiệu add-on, HACS integration, license và VietQR, dẫn tới [dkore.vndns.io.vn](https://dkore.vndns.io.vn/).
+- Giao diện responsive, tự theo light/dark theme của HA, có focus bàn phím và hỗ trợ reduced motion. Animation nhẹ gồm aurora nền, card vào theo nhịp, hover nâng card, spotlight theo con trỏ, status pulse và sheen ở banner hệ sinh thái.
 
 Khi nâng cấp từ bản cũ, dashboard Lovelace tự tạo trước đây sẽ được **sao lưu** ra `config/dkora_dashboard_backup.json` rồi thay bằng panel mới ở cùng đường dẫn sidebar. File `docs/dkora-dashboard.yaml` chỉ còn là mẫu tham khảo.
 
