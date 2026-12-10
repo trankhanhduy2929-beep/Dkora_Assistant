@@ -36,3 +36,5 @@ jobs:
         run: ruff format --check .
       - name: Compile Python files
         run: python -m compileall -q custom_components/xiaozhi_cloud tests scripts
+      - name: Check panel JavaScript syntax
+        run: node --check custom_components/xiaozhi_cloud/frontend/dkora-panel.js

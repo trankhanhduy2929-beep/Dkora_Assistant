@@ -100,16 +100,18 @@ Cloud chính thức không nhận text dài qua `listen/detect`, nên integratio
 
 Chọn engine tại **Settings → Devices & services → Dkora Assistant → Configure → Text-to-voice engine**. Để trống để tự chọn. Nếu chưa có engine phụ, integration báo rõ thay vì treo chờ timeout; lệnh thoại vẫn hoạt động bình thường.
 
-## Dashboard
+## Giao diện Dkora Assistant
 
-Cài xong integration sẽ **tự tạo dashboard “Dkora Assistant”** trong sidebar (đường dẫn `/dkora-assistant`) ở lần khởi động kế tiếp. Layout tập trung vào điều khiển: ô chat Assist, trạng thái kết nối, switch cầu nối text, nút kết nối lại, và mục **Skills & MCP** để bật/tắt nhanh năng lực của agent:
+Cài xong integration sẽ đăng ký một **custom panel** “Dkora Assistant” trong sidebar (đường dẫn `/dkora-assistant`). Đây là giao diện riêng, hiện đại và **không vào chế độ chỉnh sửa Lovelace** — người dùng không thể kéo thả/sửa layout như dashboard thường.
 
-- **Skill Smart Home**: agent gọi service HA, bật/tắt/toggle thiết bị, xem trạng thái, liệt kê thiết bị/khu vực.
-- **Skill Camera**: agent chụp snapshot camera HA và mô tả ảnh khi được hỏi. Tắt skill này thì agent không còn thấy tool camera.
+Panel gồm:
 
-Dashboard tự tạo chỉ tạo một lần và không ghi đè phần anh đã sửa — trừ trường hợp layout cũ (bản 0.1.11 trở về trước, có nút lệnh nhanh/thẻ camera) sẽ được tự cập nhật sang layout tập trung mới khi restart. Nếu anh xoá dashboard thì nó sẽ được tạo lại ở lần restart kế tiếp.
+- **Chat** với agent Xiaozhi, giao diện bong bóng hội thoại, trạng thái đang xử lý và nút xoá hội thoại.
+- **Kết nối**: trạng thái cloud, session, TTS engine đang dùng cho chat text, phiên bản, nút kết nối lại.
+- **Skills & MCP**: bật/tắt từng nhóm năng lực (Smart Home, Camera, Media, Climate, Automations, Timers, Notify, System, Home Status). Tắt skill nào thì agent không còn thấy tool của skill đó.
+- Giao diện responsive, tự theo light/dark theme của HA, có focus bàn phím và hỗ trợ reduced motion.
 
-File `docs/dkora-dashboard.yaml` là mẫu cấu hình để tuỳ biến sâu hoặc import tay.
+Khi nâng cấp từ bản cũ, dashboard Lovelace tự tạo trước đây sẽ được **sao lưu** ra `config/dkora_dashboard_backup.json` rồi thay bằng panel mới ở cùng đường dẫn sidebar. File `docs/dkora-dashboard.yaml` chỉ còn là mẫu tham khảo.
 
 ## Tuỳ chọn
 

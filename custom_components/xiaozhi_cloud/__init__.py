@@ -5,9 +5,9 @@ from __future__ import annotations
 import logging
 
 from awesomeversion import AwesomeVersion
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
+from homeassistant.const import Platform
 from homeassistant.const import __version__ as HA_VERSION
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
@@ -33,11 +33,11 @@ from .const import (
     MIN_PIPELINE_TIMEOUT,
     MIN_RESPONSE_TIMEOUT,
 )
-from .dashboard import async_ensure_dashboard
 from .entity import connection_signal
 from .exceptions import XiaozhiError
 from .mcp_handler import MCPHandler
 from .models import PipelineCache, XiaozhiConfig
+from .panel import async_register_dkora_panel, async_remove_dkora_panel
 from .runtime import XiaozhiCloudConfigEntry, XiaozhiRuntime
 from .text_bridge import resolve_text_tts_engine
 
@@ -169,22 +169,9 @@ async def async_setup_entry(
     # old entities no longer exist.
     await _async_migrate_pipelines(hass, entry.entry_id)
 
-    # Create the sidebar dashboard once Lovelace is available. If Lovelace
-    # loads after this entry (early startup), retry once HA has started.
-    if not await async_ensure_dashboard(hass, entry.entry_id):
-
-        @callback
-        def _create_dashboard_on_start(_event: object) -> None:
-            hass.async_create_background_task(
-                async_ensure_dashboard(hass, entry.entry_id),
-                "dkora_assistant dashboard create",
-            )
-
-        entry.async_on_unload(
-            hass.bus.async_listen_once(
-                EVENT_HOMEASSISTANT_STARTED, _create_dashboard_on_start
-            )
-        )
+    # Register the non-editable custom panel (replaces the old Lovelace
+    # dashboard automatically, with a JSON backup of its config).
+    await async_register_dkora_panel(hass, entry.entry_id, language)
 
     return None if _NONE_ENTRY_RESULTS else True
 
@@ -203,6 +190,7 @@ async def async_unload_entry(
     runtime: XiaozhiRuntime | None = getattr(entry, "runtime_data", None)
     if runtime is not None:
         await runtime.client.async_disconnect()
+    async_remove_dkora_panel(hass)
     return None if _NONE_ENTRY_RESULTS else True
 
 

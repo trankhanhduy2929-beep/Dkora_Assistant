@@ -310,16 +310,15 @@ async def _async_main(args: argparse.Namespace) -> int:
     await hass.async_block_till_done()
     print("entry state:", entry.state)
     try:
-        from homeassistant.components.lovelace.const import LOVELACE_DATA
+        from homeassistant.components import frontend
 
-        lovelace_data = hass.data.get(LOVELACE_DATA)
         print(
-            "dashboards:",
-            list(lovelace_data.dashboards.keys()) if lovelace_data else None,
+            "custom panel exists:",
+            frontend.async_panel_exists(hass, "dkora-assistant"),
             flush=True,
         )
     except Exception as err:
-        print("dashboard check failed:", err, flush=True)
+        print("panel check failed:", err, flush=True)
 
     try:
         await _wait_for_entities(hass)
