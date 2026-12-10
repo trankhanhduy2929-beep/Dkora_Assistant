@@ -20,8 +20,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import intent
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import VOICE_ONLY_ERROR
 from .entity import XiaozhiBaseEntity
-from .exceptions import XiaozhiConnectionError, XiaozhiError
+from .exceptions import XiaozhiConnectionError, XiaozhiError, XiaozhiRequestError
 from .runtime import XiaozhiRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -31,6 +32,11 @@ _ERROR_TEXT = "Xiaozhi could not answer that request. Please try again."
 _RECONNECT_TEXT = (
     "Xiaozhi is reconnecting to the cloud. Please try again in a few seconds."
 )
+_VOICE_ONLY_TEXT = (
+    "Xiaozhi Cloud chỉ hỗ trợ lệnh thoại cho câu dài và điều khiển thiết bị. "
+    "Anh bấm nút micro và nói lệnh, ví dụ “bật đèn phòng khách”."
+)
+_MAX_TEXT_CHARS = 40
 
 
 async def async_setup_entry(
@@ -126,6 +132,15 @@ class XiaozhiConversationEntity(XiaozhiBaseEntity, ConversationEntity):
 
     async def _async_run_text_turn(self, user_input: ConversationInput) -> str:
         """Handle a typed Assist message without a preceding STT turn."""
+        if len(user_input.text) > _MAX_TEXT_CHARS:
+            # The official cloud rejects long text in listen/detect; fail
+            # fast with a clear instruction instead of waiting for a timeout.
+            _LOGGER.info(
+                "Typed text is too long for the Xiaozhi cloud (%d chars)",
+                len(user_input.text),
+            )
+            return _VOICE_ONLY_TEXT
+
         try:
             response_text, audio_frames = await self.runtime.client.async_send_text(
                 user_input.text,
@@ -137,6 +152,12 @@ class XiaozhiConversationEntity(XiaozhiBaseEntity, ConversationEntity):
         except XiaozhiConnectionError as err:
             _LOGGER.info("Xiaozhi text request while reconnecting: %s", err)
             return _RECONNECT_TEXT
+        except XiaozhiRequestError as err:
+            if VOICE_ONLY_ERROR in str(err):
+                _LOGGER.info("Cloud rejected typed text; voice is required")
+                return _VOICE_ONLY_TEXT
+            _LOGGER.warning("Xiaozhi text request failed: %s", err)
+            return _ERROR_TEXT
         except XiaozhiError as err:
             _LOGGER.warning("Xiaozhi text request failed: %s", err)
             return _ERROR_TEXT

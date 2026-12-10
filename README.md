@@ -89,7 +89,9 @@ Nếu đã có WebSocket URL + token (ví dụ lấy từ app hoặc server khá
 
 ### Chat văn bản
 
-Mở Assist, chọn conversation agent **Xiaozhi Cloud**, gõ câu hỏi. Không cần micro.
+Mở Assist, chọn conversation agent **Xiaozhi Cloud**, gõ câu hỏi ngắn. Không cần micro.
+
+Giới hạn của cloud: `listen/detect` chỉ dành cho wake word, nên cloud từ chối text dài hoặc lệnh điều khiển gõ tay. Integration trả lời ngay bằng hướng dẫn dùng micro thay vì treo chờ timeout. Muốn điều khiển thiết bị, bấm nút micro và nói lệnh.
 
 ## Tuỳ chọn
 

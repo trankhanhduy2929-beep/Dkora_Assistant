@@ -6,7 +6,7 @@ from typing import Final
 
 DOMAIN: Final = "xiaozhi_cloud"
 NAME: Final = "Xiaozhi Cloud"
-VERSION: Final = "0.1.6"
+VERSION: Final = "0.1.7"
 
 # ---------------------------------------------------------------------------
 # Config entry keys
@@ -149,4 +149,7 @@ SUPPORTED_LANGUAGES: Final[list[str]] = [
 ]
 
 # Attribution / user agent sent to the cloud.
-USER_AGENT: Final = "HomeAssistant-XiaozhiCloud/0.1.6"
+USER_AGENT: Final = "HomeAssistant-XiaozhiCloud/0.1.7"
+
+# Error marker used when the cloud rejects typed text as a wake-word payload.
+VOICE_ONLY_ERROR: Final = "voice_only_text"

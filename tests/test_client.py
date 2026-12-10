@@ -13,6 +13,7 @@ from custom_components.xiaozhi_cloud.client import (
     XiaozhiClient,
     _safe_close_info,
 )
+from custom_components.xiaozhi_cloud.const import VOICE_ONLY_ERROR
 from custom_components.xiaozhi_cloud.exceptions import XiaozhiConnectionError
 from custom_components.xiaozhi_cloud.models import (
     RequestMode,
@@ -199,6 +200,26 @@ async def test_mcp_response_includes_session_id() -> None:
     assert ws.sent[0]["type"] == "mcp"
     assert ws.sent[0]["session_id"] == "session-abc"
     assert ws.sent[0]["payload"]["id"] == 7
+
+
+def test_alert_voice_only_fails_request() -> None:
+    """The cloud's wake-word-only alert fails the turn immediately."""
+    client = _client()
+    request = XiaozhiRequest(mode=RequestMode.TEXT)
+    client._current = request
+
+    client._handle_alert(
+        {
+            "type": "alert",
+            "status": "ERROR",
+            "message": "Detect is only for wake words, do not send long texts.",
+        }
+    )
+
+    assert request.failed is True
+    assert request.error == VOICE_ONLY_ERROR
+    assert request.tts_done.is_set()
+    assert client._current is None
 
 
 async def test_send_text_waits_then_fails_fast_when_configured() -> None:

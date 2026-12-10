@@ -40,6 +40,7 @@ from .const import (
     TTS_STATE_STOP,
     USER_AGENT,
     VERSION,
+    VOICE_ONLY_ERROR,
     WS_HEARTBEAT,
 )
 from .exceptions import (
@@ -470,10 +471,31 @@ class XiaozhiClient:
                 self._current.add_llm_text(str(data.get("text") or ""))
         elif msg_type == MSG_TYPE_MCP:
             await self._async_handle_mcp(data)
-        elif msg_type in ("system", "alert"):
-            _LOGGER.info("Xiaozhi cloud %s message: %s", msg_type, data)
+        elif msg_type == "alert":
+            self._handle_alert(data)
+        elif msg_type == "system":
+            _LOGGER.info("Xiaozhi cloud system message: %s", data)
         else:
             _LOGGER.debug("Unhandled Xiaozhi message type=%s", msg_type)
+
+    def _handle_alert(self, data: dict[str, Any]) -> None:
+        """Handle server alerts, including the text-input rejection."""
+        message = str(data.get("message") or "")
+        status = str(data.get("status") or "")
+        _LOGGER.info("Xiaozhi cloud alert: %s", data)
+
+        # The official cloud rejects long text sent through listen/detect:
+        # "Detect is only for wake words, do not send long texts." Fail the
+        # request immediately so the user gets a clear answer instead of a
+        # 45 second timeout.
+        if (
+            status.upper() == "ERROR"
+            and "detect is only for wake words" in message.lower()
+        ):
+            request = self._current
+            if request is not None:
+                self._current = None
+                request.fail(VOICE_ONLY_ERROR)
 
     def _handle_hello(self, data: dict[str, Any]) -> None:
         """Process the server hello and audio parameters."""
