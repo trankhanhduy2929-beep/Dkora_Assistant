@@ -208,6 +208,21 @@ class XiaozhiSTTEntity(XiaozhiBaseEntity, SpeechToTextEntity):
             async with asyncio.timeout(self.runtime.config.pipeline_timeout):
                 await request.tts_done.wait()
         except TimeoutError:
+            if request.response_text:
+                # Long answers may outlive the collect timeout; deliver the
+                # partial response/audio instead of failing the whole turn.
+                _LOGGER.warning(
+                    "Timed out collecting full Xiaozhi answer; using partial "
+                    "response for: %s",
+                    pipeline.stt_text,
+                )
+                self.runtime.cache.complete(
+                    pipeline,
+                    request.response_text,
+                    list(request.audio_frames),
+                )
+                await self._async_abort("pipeline timeout")
+                return
             _LOGGER.warning(
                 "Timed out collecting the Xiaozhi answer for: %s", pipeline.stt_text
             )

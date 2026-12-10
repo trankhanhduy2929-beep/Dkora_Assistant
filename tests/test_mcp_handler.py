@@ -1,0 +1,253 @@
+"""Tests for the MCP tool handler (HA control + camera tools)."""
+
+from __future__ import annotations
+
+import base64
+import json
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from custom_components.xiaozhi_cloud import mcp_handler
+from custom_components.xiaozhi_cloud.mcp_handler import MCPHandler
+
+
+class FakeServices:
+    """Records service calls instead of executing them."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, Any]] = []
+
+    async def async_call(
+        self, domain, service, service_data=None, target=None, blocking=False
+    ):
+        self.calls.append(
+            {
+                "domain": domain,
+                "service": service,
+                "service_data": service_data,
+                "target": target,
+                "blocking": blocking,
+            }
+        )
+
+
+class FakeStates:
+    """Minimal state machine stand-in."""
+
+    def __init__(self, states: dict[str, Any] | None = None) -> None:
+        self._states = states or {}
+
+    def get(self, entity_id: str):
+        return self._states.get(entity_id)
+
+    def async_all(self):
+        return list(self._states.values())
+
+
+def _fake_state(entity_id: str, state: str, **attrs: Any):
+    return SimpleNamespace(
+        entity_id=entity_id,
+        state=state,
+        attributes={"friendly_name": entity_id.split(".")[-1].title(), **attrs},
+    )
+
+
+def _make_hass(states: dict[str, Any] | None = None):
+    async def _run(func, *args):
+        return func(*args)
+
+    return SimpleNamespace(
+        services=FakeServices(),
+        states=FakeStates(states),
+        async_add_executor_job=_run,
+    )
+
+
+async def test_initialize_and_notification() -> None:
+    """Initialize returns server info; notifications get no response."""
+    handler = MCPHandler(_make_hass())  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {"protocolVersion": "2024-11-05"},
+        }
+    )
+    assert response is not None
+    assert response["result"]["serverInfo"]["name"] == "Home Assistant Xiaozhi Cloud"
+
+    assert (
+        await handler.handle_request(
+            {"jsonrpc": "2.0", "method": "notifications/initialized"}
+        )
+        is None
+    )
+
+
+async def test_tools_list_includes_control_and_camera() -> None:
+    """The advertised tools cover device control and cameras."""
+    handler = MCPHandler(_make_hass())  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}
+    )
+    names = {tool["name"] for tool in response["result"]["tools"]}  # type: ignore[index]
+    assert "homeassistant_call_service" in names
+    assert "homeassistant_describe_camera" in names
+    assert "homeassistant_list_cameras" in names
+
+
+async def test_call_service_executes_and_returns_state() -> None:
+    """homeassistant_call_service calls the service and reports states."""
+    hass = _make_hass(
+        {"light.kitchen": _fake_state("light.kitchen", "off", brightness=128)}
+    )
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_call_service",
+                "arguments": {
+                    "domain": "light",
+                    "service": "turn_on",
+                    "target": {"entity_id": "light.kitchen"},
+                },
+            },
+        }
+    )
+    assert response["result"]["isError"] is False  # type: ignore[index]
+    assert hass.services.calls[0]["domain"] == "light"  # type: ignore[attr-defined]
+    assert hass.services.calls[0]["blocking"] is True  # type: ignore[attr-defined]
+    payload = json.loads(response["result"]["content"][0]["text"])  # type: ignore[index]
+    assert payload["success"] is True
+    assert payload["states"][0]["entity_id"] == "light.kitchen"
+
+
+async def test_call_service_blocks_dangerous_services() -> None:
+    """Restarting HA through the cloud agent is refused."""
+    hass = _make_hass()
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_call_service",
+                "arguments": {"domain": "homeassistant", "service": "restart"},
+            },
+        }
+    )
+    assert response["result"]["isError"] is True  # type: ignore[index]
+    assert hass.services.calls == []  # type: ignore[attr-defined]
+
+
+async def test_unknown_tool_is_error_result() -> None:
+    """Unknown tools return an isError result instead of raising."""
+    handler = MCPHandler(_make_hass())  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": {"name": "does_not_exist", "arguments": {}},
+        }
+    )
+    assert response["result"]["isError"] is True  # type: ignore[index]
+    assert "Unknown tool" in response["result"]["content"][0]["text"]  # type: ignore[index]
+
+
+async def test_describe_camera_returns_image_block(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """describe_camera returns text context plus a base64 image block."""
+    fake_bytes = b"\xff\xd8\xff\xe0fake-jpeg-data"
+
+    async def _fake_fetch(hass, entity_id):
+        return "image/jpeg", fake_bytes
+
+    monkeypatch.setattr(mcp_handler, "_fetch_camera_image", _fake_fetch)
+
+    hass = _make_hass(
+        {"camera.living_room": _fake_state("camera.living_room", "streaming")}
+    )
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_describe_camera",
+                "arguments": {
+                    "entity_id": "camera.living_room",
+                    "prompt": "Có ai trong phòng không?",
+                },
+            },
+        }
+    )
+    result = response["result"]  # type: ignore[index]
+    assert result["isError"] is False
+    text_block, image_block = result["content"]
+    assert "camera.living_room" in text_block["text"]
+    assert image_block["type"] == "image"
+    assert base64.b64decode(image_block["data"]) == fake_bytes
+
+
+async def test_describe_camera_rejects_non_camera() -> None:
+    """describe_camera requires a camera entity."""
+    handler = MCPHandler(_make_hass())  # type: ignore[arg-type]
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_describe_camera",
+                "arguments": {"entity_id": "light.kitchen"},
+            },
+        }
+    )
+    assert response["result"]["isError"] is True  # type: ignore[index]
+
+
+async def test_list_cameras_and_get_states() -> None:
+    """list_cameras discovers cameras; get_states returns their state."""
+    hass = _make_hass(
+        {
+            "camera.living_room": _fake_state("camera.living_room", "streaming"),
+            "light.kitchen": _fake_state("light.kitchen", "on"),
+        }
+    )
+    handler = MCPHandler(hass)  # type: ignore[arg-type]
+
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "method": "tools/call",
+            "params": {"name": "homeassistant_list_cameras", "arguments": {}},
+        }
+    )
+    payload = json.loads(response["result"]["content"][0]["text"])  # type: ignore[index]
+    assert [c["entity_id"] for c in payload["cameras"]] == ["camera.living_room"]
+
+    response = await handler.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "tools/call",
+            "params": {
+                "name": "homeassistant_get_states",
+                "arguments": {"entity_ids": ["light.kitchen", "camera.missing"]},
+            },
+        }
+    )
+    payload = json.loads(response["result"]["content"][0]["text"])  # type: ignore[index]
+    assert payload["states"][0]["state"] == "on"
+    assert payload["states"][1]["state"] is None

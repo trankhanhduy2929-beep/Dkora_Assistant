@@ -34,6 +34,7 @@ from .const import (
 )
 from .entity import connection_signal
 from .exceptions import XiaozhiError
+from .mcp_handler import MCPHandler
 from .models import PipelineCache, XiaozhiConfig
 from .runtime import XiaozhiCloudConfigEntry, XiaozhiRuntime
 
@@ -107,6 +108,7 @@ async def async_setup_entry(
         on_connection_change=_connection_changed,
         on_credentials_update=_credentials_updated,
     )
+    client.set_mcp_handler(MCPHandler(hass))
 
     try:
         await client.async_connect()

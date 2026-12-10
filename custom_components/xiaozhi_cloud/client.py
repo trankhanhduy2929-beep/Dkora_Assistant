@@ -8,7 +8,7 @@ import json
 import logging
 import random
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
 from homeassistant.core import HomeAssistant
@@ -54,6 +54,9 @@ from .models import (
     XiaozhiRequest,
 )
 from .ota import OTAError, XiaozhiOTAClient
+
+if TYPE_CHECKING:
+    from .mcp_handler import MCPHandler
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -118,6 +121,7 @@ class XiaozhiClient:
         self._refresh_requested = False
         # How long a request waits for the background reconnect before failing.
         self._connect_wait_timeout = 15.0
+        self._mcp_handler: MCPHandler | None = None
 
     # ------------------------------------------------------------------
     # Public properties
@@ -543,55 +547,22 @@ class XiaozhiClient:
         if payload:
             request.audio_frames.append(payload)
 
-    async def _async_handle_mcp(self, data: dict[str, Any]) -> None:
-        """Answer minimal MCP requests so the cloud never waits forever.
+    def set_mcp_handler(self, handler: MCPHandler) -> None:
+        """Register the MCP handler for device-channel tool calls."""
+        self._mcp_handler = handler
 
-        Version 1 of this integration does not expose Home Assistant tools
-        through the device channel. Tools can be configured on the Xiaozhi
-        agent itself, or added in a later version.
-        """
+    async def _async_handle_mcp(self, data: dict[str, Any]) -> None:
+        """Route an MCP message to the registered handler and reply."""
         payload = data.get("payload")
         if not isinstance(payload, dict):
             return
-        request_id = payload.get("id")
-        if request_id is None:
-            return  # notification, no response required
+        if self._mcp_handler is None:
+            _LOGGER.warning("Received MCP message but no handler configured")
+            return
 
-        method = payload.get("method")
-        response: dict[str, Any]
-        if method == "initialize":
-            params = payload.get("params") or {}
-            response = {
-                "jsonrpc": "2.0",
-                "id": request_id,
-                "result": {
-                    "protocolVersion": params.get("protocolVersion", "2024-11-05"),
-                    "capabilities": {},
-                    "serverInfo": {
-                        "name": "Home Assistant Xiaozhi Cloud",
-                        "version": VERSION,
-                    },
-                },
-            }
-        elif method in ("tools/list", "resources/list", "prompts/list"):
-            key = {
-                "tools/list": "tools",
-                "resources/list": "resources",
-                "prompts/list": "prompts",
-            }[method]
-            response = {
-                "jsonrpc": "2.0",
-                "id": request_id,
-                "result": {key: []},
-            }
-        elif method == "ping":
-            response = {"jsonrpc": "2.0", "id": request_id, "result": {}}
-        else:
-            response = {
-                "jsonrpc": "2.0",
-                "id": request_id,
-                "error": {"code": -32601, "message": "Method not found"},
-            }
+        response = await self._mcp_handler.handle_request(payload)
+        if response is None:
+            return  # notification, no response required
 
         with contextlib.suppress(XiaozhiConnectionError):
             await self._async_send_json({"type": MSG_TYPE_MCP, "payload": response})
@@ -701,6 +672,14 @@ class XiaozhiClient:
             async with asyncio.timeout(self._config.response_timeout):
                 await request.tts_done.wait()
         except TimeoutError as err:
+            if request.response_text:
+                # Long answers can outlive the TTS stream timeout; keep the
+                # partial text/audio instead of discarding the whole turn.
+                _LOGGER.warning(
+                    "Text request timed out; using partial response (%d chars)",
+                    len(request.response_text),
+                )
+                return request.response_text, list(request.audio_frames)
             request.fail("Text request timed out")
             if self._current is request:
                 self._current = None
