@@ -136,3 +136,30 @@ async def test_announce_rejects_unknown_player() -> None:
     )
     with pytest.raises(ServiceValidationError):
         await async_announce(call)
+
+
+class FakeServiceRegistry:
+    """Minimal service registry for registration tests."""
+
+    def __init__(self) -> None:
+        self.registered: dict[tuple[str, str], object] = {}
+
+    def has_service(self, domain: str, service: str) -> bool:
+        return (domain, service) in self.registered
+
+    def async_register(self, domain, service, handler, schema=None) -> None:
+        self.registered[(domain, service)] = handler
+
+    def async_remove(self, domain: str, service: str) -> None:
+        self.registered.pop((domain, service), None)
+
+
+def test_service_is_registered_under_brand_and_legacy_domains() -> None:
+    """Both dkora_assistant.announce and xiaozhi_cloud.announce exist."""
+    registry = FakeServiceRegistry()
+    hass = SimpleNamespace(services=registry)
+    services.async_setup_services(hass)
+    assert ("dkora_assistant", "announce") in registry.registered
+    assert ("xiaozhi_cloud", "announce") in registry.registered
+    services.async_remove_services(hass)
+    assert registry.registered == {}

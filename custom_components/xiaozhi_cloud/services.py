@@ -24,6 +24,7 @@ from .dashboard import _resolve_entity_ids
 
 _LOGGER = logging.getLogger(__name__)
 
+SERVICE_DOMAIN = "dkora_assistant"
 SERVICE_ANNOUNCE = "announce"
 ANNOUNCE_PROMPT = "Đọc to, rõ, nguyên văn câu sau và không thêm bớt từ nào: {message}"
 
@@ -144,19 +145,21 @@ async def async_announce(call: ServiceCall) -> None:
 
 
 def async_setup_services(hass: HomeAssistant) -> None:
-    """Register the announcement service once."""
-    if hass.services.has_service(DOMAIN, SERVICE_ANNOUNCE):
-        return
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_ANNOUNCE,
-        async_announce,
-        schema=ANNOUNCE_SCHEMA,
-    )
-    _LOGGER.debug("Registered %s.%s", DOMAIN, SERVICE_ANNOUNCE)
+    """Register the announcement service under the brand and legacy domains."""
+    for service_domain in (SERVICE_DOMAIN, DOMAIN):
+        if hass.services.has_service(service_domain, SERVICE_ANNOUNCE):
+            continue
+        hass.services.async_register(
+            service_domain,
+            SERVICE_ANNOUNCE,
+            async_announce,
+            schema=ANNOUNCE_SCHEMA,
+        )
+        _LOGGER.debug("Registered %s.%s", service_domain, SERVICE_ANNOUNCE)
 
 
 def async_remove_services(hass: HomeAssistant) -> None:
     """Remove the announcement service when the last entry unloads."""
-    if hass.services.has_service(DOMAIN, SERVICE_ANNOUNCE):
-        hass.services.async_remove(DOMAIN, SERVICE_ANNOUNCE)
+    for service_domain in (SERVICE_DOMAIN, DOMAIN):
+        if hass.services.has_service(service_domain, SERVICE_ANNOUNCE):
+            hass.services.async_remove(service_domain, SERVICE_ANNOUNCE)
