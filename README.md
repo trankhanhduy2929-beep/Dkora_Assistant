@@ -99,15 +99,11 @@ Cloud chính thức không nhận text dài qua `listen/detect`, nên integratio
 
 Chọn engine tại **Settings → Devices & services → Dkora Assistant → Configure → Text-to-voice engine**. Để trống để tự chọn. Nếu chưa có engine phụ, integration báo rõ thay vì treo chờ timeout; lệnh thoại vẫn hoạt động bình thường.
 
-## Dashboard mẫu
+## Dashboard
 
-File `docs/dkora-dashboard.yaml` là một Lovelace dashboard dựng sẵn bằng card mặc định của HA (không cần HACS card phụ):
+Cài xong integration sẽ **tự tạo dashboard “Dkora Assistant”** trong sidebar (đường dẫn `/dkora-assistant`) ở lần khởi động kế tiếp, gồm ô chat, nút lệnh nhanh, trạng thái kết nối, switch cầu nối text, nút kết nối lại và thẻ camera đầu tiên tìm thấy. Dashboard chỉ được tạo một lần: anh sửa thoải mái, các lần nâng cấp sau không ghi đè, và nếu anh xoá dashboard thì nó sẽ được tạo lại ở lần restart kế tiếp.
 
-1. Vào **Settings → Dashboards → Add dashboard** (hoặc sửa dashboard hiện có).
-2. Thêm view, bấm menu ⋮ → **Edit dashboard** → ⋮ → **Raw configuration editor**, dán nội dung file.
-3. Sửa các entity còn là placeholder (camera) và nội dung nút lệnh cho đúng nhà anh, rồi lưu.
-
-Dashboard gồm: ô chat Assist, nút lệnh nhanh (gọi `conversation.process`), trạng thái kết nối, switch cầu nối text, nút kết nối lại và thẻ camera để hỏi tả ảnh.
+File `docs/dkora-dashboard.yaml` vẫn là mẫu để import tay hoặc làm base tuỳ biến sâu.
 
 ## Tuỳ chọn
 

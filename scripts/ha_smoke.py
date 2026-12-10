@@ -264,7 +264,7 @@ async def _async_main(args: argparse.Namespace) -> int:
     hass.set_state(CoreState.running)
     print("smoke: registries ready", flush=True)
 
-    for domain in ("homeassistant", "http", "conversation", "stt", "tts"):
+    for domain in ("homeassistant", "http", "lovelace", "conversation", "stt", "tts"):
         config = {"server_port": _free_port()} if domain == "http" else {}
         ok = await async_setup_component(hass, domain, config)
         print("setup", domain, ok, flush=True)
@@ -309,6 +309,17 @@ async def _async_main(args: argparse.Namespace) -> int:
     await hass.config_entries.async_add(entry)
     await hass.async_block_till_done()
     print("entry state:", entry.state)
+    try:
+        from homeassistant.components.lovelace.const import LOVELACE_DATA
+
+        lovelace_data = hass.data.get(LOVELACE_DATA)
+        print(
+            "dashboards:",
+            list(lovelace_data.dashboards.keys()) if lovelace_data else None,
+            flush=True,
+        )
+    except Exception as err:
+        print("dashboard check failed:", err, flush=True)
 
     try:
         await _wait_for_entities(hass)

@@ -6,12 +6,13 @@ import logging
 
 from awesomeversion import AwesomeVersion
 from homeassistant.const import (
+    EVENT_HOMEASSISTANT_STARTED,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
     Platform,
 )
 from homeassistant.const import __version__ as HA_VERSION
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
@@ -38,6 +39,7 @@ from .const import (
     MIN_PIPELINE_TIMEOUT,
     MIN_RESPONSE_TIMEOUT,
 )
+from .dashboard import async_ensure_dashboard
 from .entity import connection_signal
 from .exceptions import XiaozhiError
 from .mcp_handler import MCPHandler
@@ -165,6 +167,23 @@ async def async_setup_entry(
     except Exception:
         await client.async_disconnect()
         raise
+
+    # Create the sidebar dashboard once Lovelace is available. If Lovelace
+    # loads after this entry (early startup), retry once HA has started.
+    if not await async_ensure_dashboard(hass, entry.entry_id):
+
+        @callback
+        def _create_dashboard_on_start(_event: object) -> None:
+            hass.async_create_background_task(
+                async_ensure_dashboard(hass, entry.entry_id),
+                "dkora_assistant dashboard create",
+            )
+
+        entry.async_on_unload(
+            hass.bus.async_listen_once(
+                EVENT_HOMEASSISTANT_STARTED, _create_dashboard_on_start
+            )
+        )
 
     return None if _NONE_ENTRY_RESULTS else True
 

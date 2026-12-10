@@ -1,0 +1,295 @@
+"""Auto-create the Dkora Assistant Lovelace dashboard on first setup.
+
+Uses Lovelace's own dashboards collection/storage so the dashboard appears
+in the sidebar right after installation. Idempotent: an existing dashboard
+at the same URL path is left untouched.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+
+from .const import DOMAIN, NAME
+
+_LOGGER = logging.getLogger(__name__)
+
+DASHBOARD_URL_PATH = "dkora-assistant"
+DASHBOARD_ICON = "mdi:robot-happy-outline"
+
+
+def build_dashboard_config(
+    entity_ids: dict[str, str],
+    camera_entity_id: str | None = None,
+) -> dict[str, Any]:
+    """Build the storage-mode Lovelace config for the dashboard."""
+    conversation_id = entity_ids.get("conversation", "conversation.dkora_assistant")
+
+    def quick_button(name: str, icon: str, text: str) -> dict[str, Any]:
+        return {
+            "type": "button",
+            "name": name,
+            "icon": icon,
+            "tap_action": {
+                "action": "call-service",
+                "service": "conversation.process",
+                "data": {
+                    "agent_id": conversation_id,
+                    "text": text,
+                    "language": "vi",
+                },
+            },
+        }
+
+    cards: list[dict[str, Any]] = [
+        {"type": "heading", "heading": NAME, "icon": DASHBOARD_ICON},
+        {"type": "voice-chat-card"},
+        {
+            "type": "entities",
+            "title": "Trạng thái kết nối",
+            "entities": [
+                {
+                    "entity": entity_ids.get(
+                        "sensor", "sensor.dkora_assistant_connection"
+                    ),
+                    "name": "Kết nối Xiaozhi Cloud",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "switch", "switch.dkora_assistant_text_bridge"
+                    ),
+                    "name": "Cầu nối chat text (Google TTS)",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "button", "button.dkora_assistant_reconnect"
+                    ),
+                    "name": "Kết nối lại",
+                },
+                {"entity": conversation_id, "name": "Trợ lý hội thoại"},
+                {
+                    "entity": entity_ids.get(
+                        "stt", "stt.dkora_assistant_speech_to_text"
+                    ),
+                    "name": "Nhận dạng giọng nói",
+                },
+                {
+                    "entity": entity_ids.get(
+                        "tts", "tts.dkora_assistant_text_to_speech"
+                    ),
+                    "name": "Phát tiếng nói",
+                },
+            ],
+        },
+        {
+            "type": "grid",
+            "title": "Lệnh nhanh",
+            "columns": 2,
+            "cards": [
+                quick_button(
+                    "Xin chào", "mdi:hand-wave-outline", "Xin chào, bạn là ai?"
+                ),
+                quick_button(
+                    "Đèn nào đang bật?",
+                    "mdi:lightbulb-question-outline",
+                    "Những đèn nào đang bật?",
+                ),
+                quick_button(
+                    "Bật đèn phòng khách",
+                    "mdi:lightbulb-on-outline",
+                    "Bật đèn phòng khách",
+                ),
+                quick_button(
+                    "Tắt đèn phòng khách",
+                    "mdi:lightbulb-off-outline",
+                    "Tắt đèn phòng khách",
+                ),
+                quick_button(
+                    "Mô tả camera phòng khách",
+                    "mdi:cctv",
+                    "Camera phòng khách có gì? Hãy mô tả hình ảnh cho tôi.",
+                ),
+                {
+                    "type": "button",
+                    "name": "Kết nối lại Xiaozhi",
+                    "icon": "mdi:restart",
+                    "tap_action": {
+                        "action": "call-service",
+                        "service": "button.press",
+                        "target": {
+                            "entity_id": entity_ids.get(
+                                "button", "button.dkora_assistant_reconnect"
+                            )
+                        },
+                    },
+                },
+            ],
+        },
+    ]
+
+    if camera_entity_id:
+        cards.append(
+            {
+                "type": "picture-glance",
+                "title": "Camera",
+                "entities": [camera_entity_id],
+                "camera_image": camera_entity_id,
+            }
+        )
+
+    cards.append(
+        {
+            "type": "markdown",
+            "content": (
+                "**Cách dùng**\n"
+                "- Gõ chữ: Assist sẽ đọc câu bằng Google TTS rồi gửi như giọng nói.\n"
+                "- Nói trực tiếp: bấm micro trong ô chat hoặc dùng Voice PE/satellite.\n"
+                "- Sửa các nút lệnh và thẻ camera cho đúng nhà anh trong Edit dashboard."
+            ),
+        }
+    )
+
+    return {"views": [{"title": NAME, "cards": cards}]}
+
+
+def _resolve_entity_ids(hass: HomeAssistant, entry_id: str) -> dict[str, str]:
+    """Resolve this integration's entity IDs from the entity registry."""
+    fallbacks = {
+        "conversation": "conversation.dkora_assistant",
+        "stt": "stt.dkora_assistant_speech_to_text",
+        "tts": "tts.dkora_assistant_text_to_speech",
+        "switch": "switch.dkora_assistant_text_bridge",
+        "button": "button.dkora_assistant_reconnect",
+        "sensor": "sensor.dkora_assistant_connection",
+    }
+    unique_suffixes = {
+        "conversation": "conversation",
+        "stt": "stt",
+        "tts": "tts",
+        "switch": "text_bridge",
+        "button": "reconnect",
+        "sensor": "connection_sensor",
+    }
+
+    resolved = dict(fallbacks)
+    try:
+        from homeassistant.helpers import entity_registry as er
+
+        registry = er.async_get(hass)
+        for key, domain in (
+            ("conversation", "conversation"),
+            ("stt", "stt"),
+            ("tts", "tts"),
+            ("switch", "switch"),
+            ("button", "button"),
+            ("sensor", "sensor"),
+        ):
+            entity_id = registry.async_get_entity_id(
+                domain, DOMAIN, f"{entry_id}_{unique_suffixes[key]}"
+            )
+            if entity_id:
+                resolved[key] = entity_id
+    except Exception:
+        _LOGGER.debug("Could not resolve entity IDs for dashboard", exc_info=True)
+    return resolved
+
+
+def _first_camera_entity_id(hass: HomeAssistant) -> str | None:
+    """Return the first camera entity ID, if any."""
+    for state in hass.states.async_all():
+        if state.entity_id.startswith("camera."):
+            return state.entity_id
+    return None
+
+
+async def async_ensure_dashboard(hass: HomeAssistant, entry_id: str) -> bool:
+    """Create the Dkora Assistant dashboard once Lovelace is available.
+
+    Returns True when Lovelace is loaded (dashboard exists or was created),
+    False when Lovelace is not loaded yet and the caller should retry after
+    Home Assistant has started. Never raises.
+    """
+    try:
+        from homeassistant.components.lovelace.const import LOVELACE_DATA
+    except Exception:
+        _LOGGER.debug("Lovelace component not importable; skipping dashboard")
+        return True
+
+    lovelace_data = hass.data.get(LOVELACE_DATA)
+    if lovelace_data is None:
+        return False
+
+    if DASHBOARD_URL_PATH in lovelace_data.dashboards:
+        return True
+
+    try:
+        from homeassistant.components import frontend
+        from homeassistant.components.lovelace import dashboard as ll_dashboard
+
+        collection = ll_dashboard.DashboardsCollection(hass)
+        await collection.async_load()
+
+        existing_item = next(
+            (
+                item
+                for item in collection.async_items()
+                if item.get("url_path") == DASHBOARD_URL_PATH
+            ),
+            None,
+        )
+
+        entity_ids = _resolve_entity_ids(hass, entry_id)
+        config = build_dashboard_config(
+            entity_ids,
+            camera_entity_id=_first_camera_entity_id(hass),
+        )
+
+        if existing_item is None:
+            item = await collection.async_create_item(
+                {
+                    "allow_single_word": True,
+                    "icon": DASHBOARD_ICON,
+                    "title": NAME,
+                    "url_path": DASHBOARD_URL_PATH,
+                }
+            )
+        else:
+            item = existing_item
+
+        store = ll_dashboard.LovelaceStorage(hass, item)
+        lovelace_data.dashboards[DASHBOARD_URL_PATH] = store
+
+        if existing_item is None:
+            await store.async_save(config)
+        else:
+            try:
+                await store.async_load(False)
+            except Exception:
+                await store.async_save(config)
+
+        frontend.async_register_built_in_panel(
+            hass,
+            "lovelace",
+            sidebar_title=NAME,
+            sidebar_icon=DASHBOARD_ICON,
+            frontend_url_path=DASHBOARD_URL_PATH,
+            config={"mode": "storage"},
+            require_admin=False,
+            show_in_sidebar=True,
+            update=False,
+        )
+        _LOGGER.info(
+            "Created %s dashboard at /%s (sidebar entry registered)",
+            NAME,
+            DASHBOARD_URL_PATH,
+        )
+    except Exception:
+        _LOGGER.warning(
+            "Could not create the %s dashboard automatically; import "
+            "docs/dkora-dashboard.yaml manually",
+            NAME,
+            exc_info=True,
+        )
+    return True
